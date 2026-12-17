@@ -8,6 +8,7 @@ all import from one shared namespace: `asr_utils.<category>`.
 packages/
   normalization/         asr-normalization      v3.2.0
   metrics/                asr-metrics             v1.0.0
+  data/                   asr-data                v0.1.0
   noise_simulation/       asr-noise-simulation    v0.1.0 (skeleton, no code yet)
 ```
 
@@ -30,6 +31,14 @@ pip install "git+https://github.com/MagdiWaleed/asr-utils.git@metrics-v1.0.0#sub
 ```
 ```python
 from asr_utils.metrics import calculate_wer, calculate_cer
+```
+
+**data** (benchmarks from a private Hugging Face repo, needs access)
+```
+pip install "git+https://github.com/MagdiWaleed/asr-utils.git@data-v0.1.0#subdirectory=packages/data"
+```
+```python
+from asr_utils.data import asr_data
 ```
 
 **noise_simulation** (skeleton only, nothing to import yet)

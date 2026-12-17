@@ -1,0 +1,54 @@
+{
+  "casablanca": {
+    "folder": "casablanca",
+    "metadata": {
+      "title": "Casablanca (test)",
+      "description": "Conversational dialectal Arabic from eight countries, human transcribed. This is the test split.",
+      "language": "Arabic (Algerian, Egyptian, Emirati, Jordanian, Mauritanian, Moroccan, Palestinian, Yemeni)",
+      "source": "https://huggingface.co/datasets/UBC-NLP/Casablanca",
+      "license": "CC BY-NC-ND 4.0",
+      "license_notes": "Research use, non-commercial, no derivatives.",
+      "citation": "Casablanca: Data and Models for Multidialectal Arabic Speech Recognition. EMNLP 2024. https://aclanthology.org/2024.emnlp-main.1211"
+    }
+  },
+  "common_voice_ar": {
+    "folder": "common_voice_ar",
+    "metadata": {
+      "title": "Common Voice 25.0 Arabic (test)",
+      "description": "Volunteers reading short sentences aloud. Scripted speech, test split of cv-corpus-25.0-2026-03-09.",
+      "language": "Arabic",
+      "source": "https://commonvoice.mozilla.org/en/datasets",
+      "license": "CC0 1.0",
+      "license_notes": "Do not try to identify the speakers.",
+      "citation": "Common Voice: A Massively-Multilingual Speech Corpus. LREC 2020. https://aclanthology.org/2020.lrec-1.520"
+    }
+  },
+  "masc": {
+    "folder": "masc",
+    "metadata": {
+      "title": "MASC, Massive Arabic Speech Corpus (test)",
+      "description": "Multi-dialect, multi-genre Arabic speech from YouTube channels. Test split, with clean and noisy subsets.",
+      "language": "Arabic (multi-dialect)",
+      "source": "https://ieee-dataport.org/open-access/massive-arabic-speech-corpus-masc",
+      "license": "Unconfirmed: a Hugging Face mirror says CC BY-NC 4.0",
+      "license_notes": "Check the IEEE DataPort page before any use beyond research.",
+      "citation": "Al-Fetyani et al. MASC: Massive Arabic Speech Corpus. IEEE DataPort, 2021. https://doi.org/10.21227/e1qb-jv46"
+    }
+  },
+  "mgb2": {
+    "folder": "mgb2",
+    "metadata": {
+      "title": "MGB-2 (test)",
+      "description": "Al Jazeera Arabic television broadcasts, cut into segments. Test split.",
+      "language": "Arabic (mostly Modern Standard, some dialect)",
+      "source": "https://huggingface.co/datasets/QCRI/mgb2",
+      "license": "QCRI-ALT Corpus License",
+      "license_notes": "Non-profit research only. Making the corpus available to a third party needs a separate agreement with Qatar Foundation.",
+      "citation": "The MGB-2 Challenge: Arabic Multi-Dialect Broadcast Media Recognition. SLT 2016. https://arxiv.org/abs/1609.05625"
+    }
+  },
+  "internal": {
+    "folder": "Internal Benchmark",
+    "metadata": {}
+  }
+}
