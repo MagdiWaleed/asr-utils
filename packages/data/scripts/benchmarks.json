@@ -50,5 +50,9 @@
   "internal": {
     "folder": "Internal Benchmark",
     "metadata": {}
+  },
+  "telephony": {
+    "folder": "Telephony Benchmark",
+    "metadata": {}
   }
 }

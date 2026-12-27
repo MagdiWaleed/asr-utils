@@ -10,7 +10,7 @@ asr_data("casablanca", "masc")    # several
 asr_data("all")                   # everything, about 8 GB
 ```
 
-Available: `casablanca`, `common_voice_ar`, `masc`, `mgb2`, `internal`.
+Available: `casablanca`, `common_voice_ar`, `masc`, `mgb2`, `internal`, `telephony`.
 
 ```python
 {
