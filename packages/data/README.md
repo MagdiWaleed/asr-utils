@@ -7,10 +7,10 @@ from asr_utils.data import asr_data
 
 asr_data("casablanca")            # one
 asr_data("casablanca", "masc")    # several
-asr_data("all")                   # everything, about 8 GB
+asr_data("all")                   # everything, about 10 GB
 ```
 
-Available: `casablanca`, `common_voice_ar`, `masc`, `mgb2`, `internal`, `telephony`.
+Available: `casablanca`, `common_voice_ar`, `masc`, `mgb2`, `internal`, `telephony`, `sada`.
 
 ```python
 {
@@ -42,5 +42,19 @@ Add `--build-only` to build the files and look at the card without uploading.
 - **Benchmark description, source, licence:** edit `scripts/benchmarks.json`.
 - **A new benchmark:** add it to `scripts/benchmarks.json`. Its folder needs
   `clip<N>/audio.*` and `clip<N>/transcription.txt`; `manifest.csv` is optional.
+- **An annotated export** from our annotation platform: make that folder with
+  `scripts/import_annotations.py <export> <folder>`, which keeps approved clips
+  only. The `/add-annotated-dataset` skill does the whole job.
+
+`sada` is already normalized (ة is written as ه), so map ة to ه
+on both the reference and the model output before scoring, otherwise a correct ة
+counts as an error:
+
+```python
+from asr_utils.normalization import normalize_text
+from asr_utils.normalization.normalization import MAP_LETTERS
+
+normalize_text(text, map_letters={**MAP_LETTERS, "ة": "ه"})
+```
 
 Hours, sample counts, subsets and the card's charts are computed on every run.

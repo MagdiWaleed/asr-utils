@@ -60,5 +60,5 @@ sample["metadata"]
 
 ```python
 asr_data("nope")
-# -> ValueError: unknown benchmark ['nope'], available: ['casablanca', 'common_voice_ar', 'internal', 'masc', 'mgb2', 'telephony']
+# -> ValueError: unknown benchmark ['nope'], available: ['casablanca', 'common_voice_ar', 'internal', 'masc', 'mgb2', 'sada', 'telephony']
 ```

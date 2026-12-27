@@ -54,5 +54,17 @@
   "telephony": {
     "folder": "Telephony Benchmark",
     "metadata": {}
+  },
+  "sada": {
+    "folder": "SADA Benchmark",
+    "metadata": {
+      "title": "SADA 2022 (test, re-annotated)",
+      "description": "Saudi TV shows in Saudi and other Arabic dialects. Clips from the SADA test split whose transcription our annotators approved or corrected; ignored clips are left out. The text is already normalized: ة is written as ه and most numbers are digits, so map ة to ه on both sides when scoring.",
+      "language": "Arabic (mostly Saudi: Najdi, Khaliji, Hijazi)",
+      "source": "https://www.kaggle.com/datasets/sdaiancai/sada2022",
+      "license": "CC BY-NC-SA 4.0",
+      "license_notes": "Non-commercial, share alike. Transcriptions were changed from the original.",
+      "citation": "SADA: Saudi Audio Dataset for Arabic. National Center for Artificial Intelligence (SDAIA) and Saudi Broadcasting Authority, 2022"
+    }
   }
 }

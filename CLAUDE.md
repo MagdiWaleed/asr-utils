@@ -22,7 +22,7 @@ installing and releasing.
 
 `asr_data(...)` downloads from one private Hugging Face dataset repo (`REPO_ID` in
 `data.py`), which must stay private. Benchmarks: casablanca, common_voice_ar, masc,
-mgb2, internal, telephony. How to upload is in `packages/data/README.md`.
+mgb2, internal, telephony, sada. How to upload is in `packages/data/README.md`.
 
 - **Tokens:** `.env` has two `HF_TOKEN` lines. The active one is read-only, the commented
   one can write. Don't swap them: pass the write token to the upload command only.
@@ -40,5 +40,9 @@ mgb2, internal, telephony. How to upload is in `packages/data/README.md`.
   project. Each clip has one second of silence added at both
   ends. References were corrected while looking at `nabrah-stt-1.8.4.2` output (157 are
   its own text), which favours that model.
+- **sada:** 5,272 approved clips of the SADA 2022 test split, re-annotated by us. Its text is
+  already normalized (ة is ه, most numbers are digits). `normalize_text` keeps ة by
+  default, so map ة to ه on both sides or correct output counts as errors.
+- To add another annotated export, use the `/add-annotated-dataset` skill.
 - Descriptive metadata for internal and telephony is empty on purpose. Never invent
   metadata.
