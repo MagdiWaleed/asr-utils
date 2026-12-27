@@ -26,8 +26,10 @@ mgb2, internal, telephony. How to upload is in `packages/data/README.md`.
 
 - **Tokens:** `.env` has two `HF_TOKEN` lines. The active one is read-only, the commented
   one can write. Don't swap them: pass the write token to the upload command only.
-- **Upload from** `--root temp/data/benchmark-data` for `internal` and `telephony`.
-  Uploading only replaces the benchmarks you name.
+- **The Hub holds the only golden copy of `internal`**, nothing is kept in `temp/`. To
+  change a benchmark, get it with `asr_data(...)`, rebuild its folder
+  (`clip<N>/audio.*` and `clip<N>/transcription.txt`) and upload that. Uploading only
+  replaces the benchmarks you name.
 - A new or updated benchmark needs no package release, the loader reads the list from
   the Hub.
 - **internal:** 28 clips, the golden version: transcriptions corrected by hand and approved on 2026-12-20.
