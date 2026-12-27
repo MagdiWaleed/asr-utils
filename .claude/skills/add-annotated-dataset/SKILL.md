@@ -92,4 +92,5 @@ for `approved_modified_transcription`.
 
 10. **Report:** kept and left-out counts per state, hours, anything odd in
     the text, and that `approved_model_output` clips favour the model that was
-    annotated. Offer to delete the local copies once verified.
+    annotated. Keep the export and the audio + transcription folder in
+    `temp/`; delete them only when the user asks.
