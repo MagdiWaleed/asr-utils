@@ -52,6 +52,11 @@ namespace, no conflict, both importable side by side.
 
 Drop `@<tag>` to track `main` instead of a pinned release.
 
+## Scoring
+
+See [SCORING.md](SCORING.md) for how to score Arabic ASR fairly, and the known
+problems in the public benchmarks.
+
 ## Add a new category
 
 ```
