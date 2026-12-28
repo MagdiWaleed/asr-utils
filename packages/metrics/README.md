@@ -3,9 +3,16 @@
 WER/CER for ASR evaluation. Replaces `jiwer`. Standard Levenshtein
 distance, pure stdlib, no dependencies (`score_wer` also needs `asr-normalization`).
 
+With everything `score_wer` needs:
+
 ```
-pip install "git+https://github.com/MagdiWaleed/asr-utils.git@metrics-v2.0.0#subdirectory=packages/metrics"
-pip install "git+https://github.com/MagdiWaleed/asr-utils.git@normalization-v5.0.0#subdirectory=packages/normalization"
+pip install "git+https://github.com/MagdiWaleed/asr-utils.git@metrics-v3.0.0#subdirectory=packages/metrics" "git+https://github.com/MagdiWaleed/asr-utils.git@normalization-v5.0.0#subdirectory=packages/normalization"
+```
+
+Only `calculate_wer` and `calculate_cer`:
+
+```
+pip install "git+https://github.com/MagdiWaleed/asr-utils.git@metrics-v3.0.0#subdirectory=packages/metrics"
 ```
 
 - **`score_wer`**: give it raw text, get a full report. Use this to compare models.

@@ -7,19 +7,43 @@ all import from one shared namespace: `asr_utils.<category>`.
 ```
 packages/
   normalization/         asr-normalization       v5.0.0
-  metrics/               asr-metrics             v2.0.0
+  metrics/               asr-metrics             v3.0.0
   data/                  asr-data                v0.1.0
   noise_simulation/      asr-noise-simulation    (skeleton, no code yet)
 ```
 
 ## Install
 
-Install only what you need, each pinned to its own tag:
+Copy the one you want.
+
+**normalization**: clean transcripts
 
 ```
 pip install "git+https://github.com/MagdiWaleed/asr-utils.git@normalization-v5.0.0#subdirectory=packages/normalization"
-pip install "git+https://github.com/MagdiWaleed/asr-utils.git@metrics-v2.0.0#subdirectory=packages/metrics"
+```
+
+**metrics**: score a model (`score_wer` needs normalization, so this installs both)
+
+```
+pip install "git+https://github.com/MagdiWaleed/asr-utils.git@metrics-v3.0.0#subdirectory=packages/metrics" "git+https://github.com/MagdiWaleed/asr-utils.git@normalization-v5.0.0#subdirectory=packages/normalization"
+```
+
+**metrics only**: just `calculate_wer` and `calculate_cer`
+
+```
+pip install "git+https://github.com/MagdiWaleed/asr-utils.git@metrics-v3.0.0#subdirectory=packages/metrics"
+```
+
+**data**: our benchmarks (needs access to the private Hugging Face repo)
+
+```
 pip install "git+https://github.com/MagdiWaleed/asr-utils.git@data-v0.1.0#subdirectory=packages/data"
+```
+
+**everything**
+
+```
+pip install "git+https://github.com/MagdiWaleed/asr-utils.git@normalization-v5.0.0#subdirectory=packages/normalization" "git+https://github.com/MagdiWaleed/asr-utils.git@metrics-v3.0.0#subdirectory=packages/metrics" "git+https://github.com/MagdiWaleed/asr-utils.git@data-v0.1.0#subdirectory=packages/data"
 ```
 
 They share the `asr_utils` namespace, so they install side by side without conflict.
@@ -42,8 +66,8 @@ normalize_text("انشاء الله نوصل الساعة خمسة و نص")
 from asr_utils.metrics import score_wer
 
 result = score_wer(["منذ البدايه", "كلام غير واضح"], ["منذ البداية", "كلام"])
-result.leaderboard_wer, result.fair_wer
-# -> (0.6, 0.0)
+result.leaderboard_wer, result.fair_wer, result.combined_wer
+# -> (0.6, 0.0, 0.0)
 result.exception[0].reason
 # -> 'unclear'
 ```
