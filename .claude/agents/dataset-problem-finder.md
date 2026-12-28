@@ -36,7 +36,7 @@ Known categories to check, in priority order:
    reference is definitely inflating errors; one in both may already be
    scoring fine by matching).
 2. **Glued-word repetitions** beyond what
-   `asr_utils.metrics.DEFAULT_SPLIT_REPEATED_WORDS` already covers. Same
+   `calculate_wer(split_repeated_words=["لا"])` already covers. Same
    method as the existing `لا` verification: for every normalized token,
    check if it's an exact repetition of a short (1-4 char) substring
    2+ times, then for each distinct candidate word:

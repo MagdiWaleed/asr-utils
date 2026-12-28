@@ -1,4 +1,4 @@
-from typing import List, Union
+from typing import List, Optional, Union
 
 
 def _edit_distance(a: list, b: list) -> int:
@@ -25,19 +25,7 @@ def _as_list(x):
     return x if isinstance(x, list) else [x]
 
 
-# Corpus-verified against ~150k real transcript lines (common_voice, masc,
-# mgb-2, casablanca): only "لا" showed clear, unambiguous glued-repetition
-# evidence (71 hits, e.g. "لالا" for spoken "لا لا" = "no no"). Every other
-# short Arabic particle/interjection tested was excluded:
-#   "يا"  0 glued hits in the corpus, no evidence it's even affected
-#   "ها"  5 hits, but mostly laughter ("هاهاها"), too ambiguous/thin
-#   "وا"  5 hits, all the same duplicated row across files, ~1 real sample
-#   "ما"  302 hits, but it's all "ماما" (mom), a real lexicalized word,
-#         not "ما" repeated, would corrupt every occurrence of "mom"
-DEFAULT_SPLIT_REPEATED_WORDS = ["لا"]
-
-
-def _split_repeated_words(text: str, words_to_split: List[str]) -> str:
+def _split_repeated_words(text: str, words_to_split: Optional[List[str]]) -> str:
     """Split a token that's an exact glued repetition of one of
     words_to_split ("لالالالا" -> "لا لا لا لا" for words_to_split=["لا"]).
     Whole-token match only, never a substring, so a real word that merely
@@ -80,7 +68,7 @@ def _pooled_rate(reference, hypothesis, tokenize, unit_name: str, split_repeated
 def calculate_wer(
     reference: Union[str, List[str]],
     hypothesis: Union[str, List[str]],
-    split_repeated_words: List[str] = DEFAULT_SPLIT_REPEATED_WORDS,
+    split_repeated_words: Optional[List[str]] = None,
 ) -> float:
     """Word Error Rate: (substitutions + deletions + insertions) / reference word count.
 
@@ -94,18 +82,10 @@ def calculate_wer(
         reference: ground-truth text, or list of ground-truth texts.
         hypothesis: predicted text, or list of predicted texts (same
             length as reference if both are lists).
-        split_repeated_words: words where an exact glued repetition (e.g.
-            "لالالالا" for "لا") gets split into space-separated repeats
-            ("لا لا لا لا") before scoring, in both reference and
-            hypothesis. Fixes word-level WER blowing up on a spacing
-            convention rather than an actual content mismatch (e.g. some
-            SADA transcripts glue repeated "لا"). Only a token that's
-            *entirely* one of these words repeated 2+ times gets split,
-            nothing else. Defaults to DEFAULT_SPLIT_REPEATED_WORDS above
-            (just "لا", corpus-verified, see its comment for why every
-            other candidate was excluded). Pass `[]` to disable, or your
-            own list to replace it entirely (not merged with the
-            default).
+        split_repeated_words: off by default, so words written joined count
+            as errors like any other mismatch. Pass a list (e.g. ["لا"]) to
+            split a token that is entirely one of these words repeated
+            ("لالالالا" -> "لا لا لا لا") in both texts before scoring.
 
     Returns:
         Error rate as a fraction (0.0+, can exceed 1.0 with many
@@ -117,7 +97,7 @@ def calculate_wer(
 def calculate_cer(
     reference: Union[str, List[str]],
     hypothesis: Union[str, List[str]],
-    split_repeated_words: List[str] = DEFAULT_SPLIT_REPEATED_WORDS,
+    split_repeated_words: Optional[List[str]] = None,
 ) -> float:
     """Character Error Rate: (substitutions + deletions + insertions) / reference character count.
 
@@ -131,8 +111,7 @@ def calculate_cer(
         reference: ground-truth text, or list of ground-truth texts.
         hypothesis: predicted text, or list of predicted texts (same
             length as reference if both are lists).
-        split_repeated_words: see calculate_wer. Defaults to
-            DEFAULT_SPLIT_REPEATED_WORDS.
+        split_repeated_words: see calculate_wer.
 
     Returns:
         Error rate as a fraction (0.0+, can exceed 1.0 with many

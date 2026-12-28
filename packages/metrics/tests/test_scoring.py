@@ -58,10 +58,10 @@ def test_fair_wer_ignores_spelling_and_spacing():
 def test_leaderboard_rules():
     # punctuation is deleted (joining words), ؤ ئ ء fold, a separate و is attached
     assert score_wer(["مرحبا،كيف سؤال شيء و هو"], ["مرحباكيف سوال شي وهو"]).leaderboard_wer == 0.0
-    # no ة fold, no number words, no splitting of "لالا"
+    # no ة fold, and words written joined count as errors, in both scores
     assert score_wer(["البداية"], ["البدايه"]).leaderboard_wer == 1.0
     assert score_wer(["لالا"], ["لا لا"]).leaderboard_wer == 2.0
-    assert score_wer(["لالا"], ["لا لا"]).fair_wer == 0.0
+    assert score_wer(["لالا"], ["لا لا"]).fair_wer == 2.0
 
 
 def test_dropped_only_from_fair_wer():

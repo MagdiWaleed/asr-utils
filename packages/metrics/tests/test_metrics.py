@@ -70,20 +70,14 @@ def test_cer_empty_reference_raises():
     assert _raises(calculate_cer, "", "abc")
 
 
-def test_split_repeated_words_fixes_glued_repetition_by_default():
-    # the actual reported case: glued repetition inflates word-level WER
-    # for content that's actually identical. "لا" is on by default
-    # (DEFAULT_SPLIT_REPEATED_WORDS), corpus-verified, no param needed.
-    assert calculate_wer("لالالالا", "لا لا لا لا") == 0.0
-    assert calculate_wer("لالالالا", "لا لا لا لا", split_repeated_words=[]) == 4.0  # disabled
-
-    # affects CER too (the fix removes the spurious inserted-space diff)
-    assert calculate_cer("لالالالا", "لا لا لا لا") == 0.0
-    assert calculate_cer("لالالالا", "لا لا لا لا", split_repeated_words=[]) == 3 / 8  # disabled
+def test_joined_repeated_words_count_as_errors_by_default():
+    assert calculate_wer("لالالالا", "لا لا لا لا") == 4.0
+    assert calculate_cer("لالالالا", "لا لا لا لا") == 3 / 8
 
 
-def test_split_repeated_words_override_replaces_default():
-    # passing a list replaces the default entirely, doesn't merge with it
+def test_split_repeated_words_is_opt_in():
+    assert calculate_wer("لالالالا", "لا لا لا لا", split_repeated_words=["لا"]) == 0.0
+    assert calculate_cer("لالالالا", "لا لا لا لا", split_repeated_words=["لا"]) == 0.0
     assert calculate_wer("لالالالا", "لا لا لا لا", split_repeated_words=["يا"]) == 4.0
 
 
@@ -112,8 +106,8 @@ if __name__ == "__main__":
     test_cer_counts_whitespace()
     test_cer_batch_is_pooled()
     test_cer_empty_reference_raises()
-    test_split_repeated_words_fixes_glued_repetition_by_default()
-    test_split_repeated_words_override_replaces_default()
+    test_joined_repeated_words_count_as_errors_by_default()
+    test_split_repeated_words_is_opt_in()
     test_split_repeated_words_only_touches_whitelisted_word()
     test_split_repeated_words_batch_mode()
     print("ok")

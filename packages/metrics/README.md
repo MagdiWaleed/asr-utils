@@ -59,13 +59,9 @@ optimal alignment.
 
 ## split_repeated_words
 
-`calculate_wer` and `calculate_cer` take a `split_repeated_words` param, on by
-default with `DEFAULT_SPLIT_REPEATED_WORDS` (`["لا"]`, corpus-verified). It fixes
-word-level WER/CER blowing up on a glued-repetition spacing artifact
-(some transcripts write `"لالالالا"` where a hypothesis says
-`"لا لا لا لا"`, same content, previously scored as 4 errors). See
-[`example.md`](example.md) for the full add/disable/override examples
-and the per-candidate corpus-verification reasoning.
+Words written joined count as errors: `"لالالالا"` against `"لا لا لا لا"` is 4
+errors. To score them as the same, pass `split_repeated_words=["لا"]`. See
+[`example.md`](example.md).
 
 ## Usage examples
 

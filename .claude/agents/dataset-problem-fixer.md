@@ -47,7 +47,7 @@ that mistake.
    shape as existing ones (`enable_special_tokens`, `map_letters`,
    `split_repeated_words`).
 2. **If proposing a change to a *default* value** (not just adding a
-   new opt-in param), corpus-verify it the way `DEFAULT_SPLIT_REPEATED_WORDS`
+   new opt-in param), corpus-verify it the way `split_repeated_words`
    was verified: count glued/real-word evidence, check for collisions,
    only include what survives. Show the check, don't skip it.
 3. **Never claim an output you haven't run.** Every docstring example,

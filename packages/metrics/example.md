@@ -6,13 +6,13 @@
 def calculate_wer(
     reference: Union[str, List[str]],
     hypothesis: Union[str, List[str]],
-    split_repeated_words: List[str] = DEFAULT_SPLIT_REPEATED_WORDS,
+    split_repeated_words: Optional[List[str]] = None,
 ) -> float: ...
 
 def calculate_cer(
     reference: Union[str, List[str]],
     hypothesis: Union[str, List[str]],
-    split_repeated_words: List[str] = DEFAULT_SPLIT_REPEATED_WORDS,
+    split_repeated_words: Optional[List[str]] = None,
 ) -> float: ...
 ```
 
@@ -28,12 +28,6 @@ def score_wer(
 ) -> WerResult: ...
 
 def check_sample(text: Optional[str], duration: Optional[float] = None) -> Tuple[str, str, str]: ...
-```
-
-`DEFAULT_SPLIT_REPEATED_WORDS` (also importable directly):
-
-```python
-['لا']
 ```
 
 `calculate_wer` and `calculate_cer` return a fraction (`0.0+`, can exceed `1.0` with many insertions).
@@ -74,41 +68,26 @@ calculate_wer("the cat sat", "the dog sat") * 100
 # -> 33.33333333333333
 ```
 
-## split_repeated_words — fix a glued-repetition spacing artifact
+## split_repeated_words — optional, off by default
 
-Some transcripts (e.g. SADA) glue a repeated word into one token
-(`"لالالالا"`) while a hypothesis writes it spaced (`"لا لا لا لا"`).
-Same content, but word-level WER used to score it as 4 errors (400%).
-`DEFAULT_SPLIT_REPEATED_WORDS` (just `"لا"`) is on by default, no param
-needed:
+Words written joined count as errors, like any other mismatch:
 
 ```python
 calculate_wer("لالالالا", "لا لا لا لا")
+# -> 4.0
+```
+
+To score them as the same, list the words to split. Only a token that is entirely
+a listed word repeated is split, so real words like "مهمه" aren't touched:
+
+```python
+calculate_wer("لالالالا", "لا لا لا لا", split_repeated_words=["لا"])
+# -> 0.0
+calculate_wer("مهمه شي", "مهمه شي", split_repeated_words=["لا"])
 # -> 0.0
 ```
 
-`"لا"` is the only word that survived corpus verification (~150k real
-transcript lines): `"يا"` had zero glued evidence, `"ها"` was mostly
-laughter (`"هاهاها"`), `"وا"` had one real sample, and `"ما"` was
-disqualified outright, it's almost always `"ماما"` (mom), a real
-lexicalized word, not `"ما"` repeated. A blanket auto-detector (any
-repeated-substring shape) would wrongly mangle real words too, e.g.
-`"مهمه"`, `"امام"` — that's exactly why this only ever touches a token
-that's *entirely* a listed word repeated 2+ times, nothing else, and
-why the default list is deliberately this small:
-
-```python
-calculate_wer("مهمه شي", "مهمه شي")
-# -> 0.0   ("مهمه" isn't in the default list, untouched either way)
-```
-
-Disable entirely, or override with your own list (replaces the default,
-doesn't merge with it):
-
-```python
-calculate_wer("لالالالا", "لا لا لا لا", split_repeated_words=[])
-# -> 4.0
-```
+Don't list "ما" or "ها": "ماما" (mom) is a real word and "هاهاها" is laughter.
 
 ## score_wer — two lists in, a full report out
 
@@ -212,7 +191,7 @@ English are kept.
 
 ## Validated against real data
 
-Cross-checked against independently generated benchmark
+Measured with version 1.0.0, which split "لا" by default. Cross-checked against independently generated benchmark
 `results.json` numbers by normalizing (`asr_utils.normalization`,
 default settings) and pooling every reference/hypothesis pair per
 dataset:

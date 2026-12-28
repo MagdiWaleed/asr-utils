@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Sequence, Union
 
 from .filtering import BAD_CLIPS, REASONS, check_sample
-from .metrics import DEFAULT_SPLIT_REPEATED_WORDS, _edit_distance, _split_repeated_words
+from .metrics import _edit_distance
 
 logger = logging.getLogger("asr_utils.metrics")
 
@@ -38,8 +38,7 @@ def _fair_normalizer() -> Callable[[str], str]:
             "score_wer needs asr-normalization 4.0.0 or later: pip install "
             '"git+https://github.com/MagdiWaleed/asr-utils.git@main#subdirectory=packages/normalization"') from e
     letters = {**MAP_LETTERS, **_FAIR_LETTERS}
-    return lambda text: _split_repeated_words(
-        normalize_text(text, map_letters=letters), DEFAULT_SPLIT_REPEATED_WORDS)
+    return lambda text: normalize_text(text, map_letters=letters)
 
 
 @dataclass
