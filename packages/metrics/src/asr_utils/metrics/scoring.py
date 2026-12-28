@@ -24,16 +24,22 @@ def _leaderboard_normalize(text: str) -> str:
     return " ".join(_LEADERBOARD_WAW.sub(r"\1و", text.translate(_LEADERBOARD_CHARS)).split())
 
 
+# Added to normalize_text's own letters. Many references write every ة as ه (all
+# of MASC, our SADA), so without this fold correct spelling is an error.
+_FAIR_LETTERS = {"ة": "ه"}
+
+
 def _fair_normalizer() -> Callable[[str], str]:
     # Imported here, so calculate_wer/calculate_cer keep working without it.
     try:
-        from asr_utils.normalization import SCORING_LETTERS, normalize_text
+        from asr_utils.normalization import MAP_LETTERS, normalize_text
     except ImportError as e:
         raise ImportError(
             "score_wer needs asr-normalization 4.0.0 or later: pip install "
             '"git+https://github.com/MagdiWaleed/asr-utils.git@main#subdirectory=packages/normalization"') from e
+    letters = {**MAP_LETTERS, **_FAIR_LETTERS}
     return lambda text: _split_repeated_words(
-        normalize_text(text, map_letters=SCORING_LETTERS), DEFAULT_SPLIT_REPEATED_WORDS)
+        normalize_text(text, map_letters=letters), DEFAULT_SPLIT_REPEATED_WORDS)
 
 
 @dataclass
@@ -78,8 +84,8 @@ def score_wer(
     """Score two equal-length lists: leaderboard WER, fair WER and runaway outputs.
 
     leaderboard_wer uses the exact text rules of the Open Universal Arabic ASR
-    Leaderboard on every row. fair_wer uses normalize_text with SCORING_LETTERS
-    (ة = ه), so spelling, spacing and number style don't count as errors, and
+    Leaderboard on every row. fair_wer uses normalize_text and also
+    treats ة and ه as the same, so spelling, spacing and number style don't count as errors, and
     leaves out samples whose reference is broken (see check_sample). Pass raw
     text, not normalized text.
 

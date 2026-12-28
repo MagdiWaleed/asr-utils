@@ -212,21 +212,5 @@ normalize_text("نعم [music] [ قد أفلح المؤمنون ]")
 # -> 'نعم قد افلح المؤمنون'
 ```
 
-## Presets for scoring
-
-Many references write every "ة" as "ه" (all of MASC, our SADA), so use
-`SCORING_LETTERS` on both sides when scoring. It isn't the default, because
-training text should keep the correct spelling. `LEADERBOARD_LETTERS` has the
-letter folds of the Open Universal Arabic ASR Leaderboard, not its other rules:
-
-```python
-from asr_utils.normalization import LEADERBOARD_LETTERS, SCORING_LETTERS
-
-normalize_text("منذ البداية", map_letters=SCORING_LETTERS)
-# -> 'منذ البدايه'
-normalize_text("سؤال عن شيء", map_letters=LEADERBOARD_LETTERS)
-# -> 'سوال عن شي'
-```
-
 See the `normalize_numbers` docstring for what is still not handled
 (fractions outside "ونص"/"وربع" after a multiplier, ordinals).

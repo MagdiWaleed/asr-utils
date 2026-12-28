@@ -46,14 +46,13 @@ Add `--build-only` to build the files and look at the card without uploading.
   `scripts/import_annotations.py <export> <folder>`, which keeps approved clips
   only. The `/add-annotated-dataset` skill does the whole job.
 
-`sada` is already normalized (ة is written as ه), so map ة to ه
-on both the reference and the model output before scoring, otherwise a correct ة
-counts as an error:
+`sada` is already normalized (ة is written as ه), so score it with `score_wer`,
+otherwise a correct ة counts as an error:
 
 ```python
-from asr_utils.normalization import SCORING_LETTERS, normalize_text
+from asr_utils.metrics import score_wer
 
-normalize_text(text, map_letters=SCORING_LETTERS)
+score_wer(references, outputs).fair_wer     # raw text, treats ة and ه as the same
 ```
 
 Hours, sample counts, subsets and the card's charts are computed on every run.

@@ -4,7 +4,7 @@ See example.md for the same examples with their real output shown inline.
 """
 
 from asr_utils.normalization import normalize_text, normalize_numbers
-from asr_utils.normalization import LEADERBOARD_LETTERS, MAP_LETTERS, MAP_WORDS, SCORING_LETTERS
+from asr_utils.normalization import MAP_LETTERS, MAP_WORDS
 
 
 def main():
@@ -74,10 +74,6 @@ def main():
     print(normalize_text("مرحبا،كيف"))
     print(normalize_text("پيتزا و ڤيديو"))
     print(normalize_text("نعم [music] [ قد أفلح المؤمنون ]"))
-
-    # presets for scoring
-    print(normalize_text("منذ البداية", map_letters=SCORING_LETTERS))
-    print(normalize_text("سؤال عن شيء", map_letters=LEADERBOARD_LETTERS))
 
 
 if __name__ == "__main__":

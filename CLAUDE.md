@@ -42,8 +42,8 @@ mgb2, internal, telephony, sada. How to upload is in `packages/data/README.md`.
   its own text), which favours that model.
 - **sada:** 5,272 approved clips of the SADA 2022 test split, re-annotated by us. Its text is
   already normalized (ة is ه, most numbers are digits). `normalize_text` keeps ة by
-  default, so score with `map_letters=SCORING_LETTERS` on both sides or correct output
-  counts as errors.
+  default, so score with `score_wer` from `packages/metrics` (it treats ة and ه as the
+  same) or correct output counts as errors.
 - To add another annotated export, use the `/add-annotated-dataset` skill.
 - Descriptive metadata for internal and telephony is empty on purpose. Never invent
   metadata.

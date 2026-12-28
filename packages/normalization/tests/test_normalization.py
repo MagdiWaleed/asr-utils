@@ -1,6 +1,4 @@
-from asr_utils.normalization import (
-    LEADERBOARD_LETTERS, MAP_LETTERS, MAP_WORDS, SCORING_LETTERS, normalize_numbers, normalize_text,
-)
+from asr_utils.normalization import MAP_LETTERS, MAP_WORDS, normalize_numbers, normalize_text
 
 
 def test_normalize_numbers_arabic_words():
@@ -470,8 +468,8 @@ def test_normalize_text_map_words():
     for t in ("انشاء شركة", "ياسر ياخذ مالك", "ماما", "الحمد", "مافيا"):
         assert normalize_text(t) == t
     # follows the letter folds, ة and ء included
-    assert normalize_text("ياجماعة", map_letters=SCORING_LETTERS) == "يا جماعه"
-    assert normalize_text("انشاء الله", map_letters=LEADERBOARD_LETTERS) == "ان شا الله"
+    assert normalize_text("ياجماعة", map_letters={**MAP_LETTERS, "ة": "ه"}) == "يا جماعه"
+    assert normalize_text("انشاء الله", map_letters={**MAP_LETTERS, "ء": ""}) == "ان شا الله"
     # add one, or turn it off
     assert normalize_text("قاللك", map_words={**MAP_WORDS, "قاللك": "قال لك"}) == "قال لك"
     assert normalize_text("انشاء الله", map_words={}) == "انشاء الله"
@@ -495,10 +493,9 @@ def test_normalize_text_tag_separates_words():
     assert normalize_text("hello<noise>world") == "hello world"
 
 
-def test_scoring_presets():
-    assert normalize_text("البداية", map_letters=SCORING_LETTERS) == normalize_text("البدايه")
+def test_taa_marbuta_is_only_folded_when_asked():
+    assert normalize_text("البداية", map_letters={**MAP_LETTERS, "ة": "ه"}) == normalize_text("البدايه")
     assert normalize_text("مدرسة") == "مدرسة"      # not a default, training text keeps ة
-    assert normalize_text("سؤال شيء ڤيديو", map_letters=LEADERBOARD_LETTERS) == "سوال شي فيديو"
 
 
 if __name__ == "__main__":

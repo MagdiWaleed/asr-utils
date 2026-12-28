@@ -18,13 +18,6 @@ MAP_LETTERS = {
     "أ": "ا", "إ": "ا",
     "آ": "ا", "ٱ": "ا", "ٲ": "ا", "ٳ": "ا",
 }
-# Ready-made map_letters for scoring. Many references write every ة as ه
-# (all of MASC, our SADA), so without the fold correct spelling is an error.
-SCORING_LETTERS = {**MAP_LETTERS, "ة": "ه"}
-# The letter folds of the Open Universal Arabic ASR Leaderboard. Not a default:
-# dropping ء makes different words equal ("ماء" water, "ما" what).
-LEADERBOARD_LETTERS = {**MAP_LETTERS, "ؤ": "و", "ئ": "ي", "ء": "", "پ": "ب", "ڤ": "ف"}
-
 # Words often written joined, and their separate spelling, so both score the
 # same. Passed as the map_words default. Picked from spacing-only mismatches in
 # 217k reference/hypothesis pairs, and only where the joined form isn't another
