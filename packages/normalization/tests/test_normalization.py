@@ -1,5 +1,6 @@
-from asr_utils.normalization import normalize_text, normalize_numbers
-from asr_utils.normalization.normalization import MAP_LETTERS
+from asr_utils.normalization import (
+    LEADERBOARD_LETTERS, MAP_LETTERS, MAP_WORDS, SCORING_LETTERS, normalize_numbers, normalize_text,
+)
 
 
 def test_normalize_numbers_arabic_words():
@@ -408,7 +409,7 @@ def test_normalize_text_keep_time_colon():
 def test_normalize_text_enabled_punc_percent_and_colon():
     # enable_punc keeps every colon, and an enabled ":" between digits gets
     # no space after it ("6: 00" was a different reading of the time)
-    assert normalize_text("الساعة 6:00 و 10:30", enable_punc=[":"]) == "الساعة 6:00 و 10:30"
+    assert normalize_text("الساعة 6:00 و 10:30", enable_punc=[":"]) == "الساعة 6:00 و10:30"
     assert normalize_text("قال: نعم", enable_punc=[":"]) == "قال: نعم"
     # the Arabic percent spelling is folded, so enable_punc=["٪"] still matches
     assert normalize_text("نسبة ٥٠٪ تقريبا", enable_punc=["٪"]) == "نسبة 50% تقريبا"
@@ -431,56 +432,77 @@ def test_normalize_text_percent_and_colon_idempotent():
             assert normalize_text(once, **kw) == once, (text, kw, once)
 
 
+def test_normalize_text_arabic_punctuation_separates_words():
+    assert normalize_text("مرحبا،كيف") == normalize_text("مرحبا,كيف") == "مرحبا كيف"
+    assert normalize_text("نعم؟لا") == normalize_text("نعم؛لا") == "نعم لا"
+    assert normalize_text("مرحبا،كيف؟", enable_punc=["،", "؟"]) == "مرحبا، كيف؟"
+    # "،" as a thousands separator is still one number, between two years it isn't
+    assert normalize_text("1،000 ريال") == normalize_text("١،٠٠٠ ريال") == "1000 ريال"
+    assert normalize_text("2019،2020") == "2019 2020"
+
+
+def test_normalize_text_dialect_letters_fold():
+    assert normalize_text("پيتزا ڤيديو گال چاي ڢي ڨال") == "بيتزا فيديو كال جاي في قال"
+    # map_letters wins
+    assert normalize_text("گال", map_letters={**MAP_LETTERS, "گ": "ق"}) == "قال"
+
+
+def test_normalize_text_attach_waw():
+    assert normalize_text("محمد و علي") == normalize_text("محمد وعلي") == "محمد وعلي"
+    assert normalize_text("و الله") == "والله"
+    assert normalize_text("خمسة و ستة") == normalize_text("خمسة وستة") == "5 و6"
+    assert normalize_text("مية و خمسين") == "150"
+    assert normalize_text("و كل واحد") == normalize_text("وكل واحد") == "وكل واحد"
+    assert normalize_text("و و علي") == normalize_text(normalize_text("و و علي"))
+    assert normalize_text("انا و") == "انا و"
+    assert normalize_text("نعم و <eot>", eot_token="<eot>") == "نعم و <eot>"
+    assert normalize_text("محمد و علي", attach_waw=False) == "محمد و علي"
+
+
+def test_normalize_text_map_words():
+    for t in ("إن شاء الله", "انشاء الله", "إنشاءالله", "انشالله", "ان شاءالله", "ان شا الله"):
+        assert normalize_text(t) == "ان شاء الله", t
+        assert normalize_text("و" + t) == normalize_text("و " + t) == "وان شاء الله", t
+    assert normalize_text("ماشالله") == normalize_text("ما شاء الله") == "ما شاء الله"
+    assert normalize_text("والحمدلله") == "والحمد لله"
+    assert normalize_text("عبدالرحمن يارب مافي") == "عبد الرحمن يا رب ما في"
+    # whole words only, and real words that look alike stay
+    for t in ("انشاء شركة", "ياسر ياخذ مالك", "ماما", "الحمد", "مافيا"):
+        assert normalize_text(t) == t
+    # follows the letter folds, ة and ء included
+    assert normalize_text("ياجماعة", map_letters=SCORING_LETTERS) == "يا جماعه"
+    assert normalize_text("انشاء الله", map_letters=LEADERBOARD_LETTERS) == "ان شا الله"
+    # add one, or turn it off
+    assert normalize_text("قاللك", map_words={**MAP_WORDS, "قاللك": "قال لك"}) == "قال لك"
+    assert normalize_text("انشاء الله", map_words={}) == "انشاء الله"
+
+
+def test_map_words_only_changes_spelling_of_the_same_words():
+    for joined, separate in MAP_WORDS.items():
+        assert normalize_text(joined) == normalize_text(separate), joined
+        assert normalize_text(normalize_text(joined)) == normalize_text(joined), joined
+
+
+def test_normalize_text_sound_labels():
+    assert normalize_text("نعم [music] طيب (ضحك) [صوت ضحك]") == "نعم طيب"
+    assert normalize_text("[Laughs] ok (music ) {موسيقى}") == "ok"
+    # bracketed speech keeps its words
+    assert normalize_text("[ قد أفلح المؤمنون ] (إيران)") == "قد افلح المؤمنون ايران"
+    assert normalize_text("[music] نعم", enable_special_tokens=["[music]"]) == "[music] نعم"
+
+
+def test_normalize_text_tag_separates_words():
+    assert normalize_text("hello<noise>world") == "hello world"
+
+
+def test_scoring_presets():
+    assert normalize_text("البداية", map_letters=SCORING_LETTERS) == normalize_text("البدايه")
+    assert normalize_text("مدرسة") == "مدرسة"      # not a default, training text keeps ة
+    assert normalize_text("سؤال شيء ڤيديو", map_letters=LEADERBOARD_LETTERS) == "سوال شي فيديو"
+
+
 if __name__ == "__main__":
-    test_normalize_numbers_arabic_words()
-    test_normalize_numbers_english_words()
-    test_normalize_numbers_thousands_separator()
-    test_normalize_numbers_leading_eot_alone_is_kept()
-    test_normalize_numbers_chained_multiplier_product()
-    test_normalize_numbers_fused_waw_connector()
-    test_normalize_numbers_dual_forms()
-    test_normalize_numbers_million_billion()
-    test_normalize_numbers_colloquial_hundred_spelling()
-    test_normalize_numbers_glued_hundred_compounds()
-    test_normalize_numbers_dialect_fused_teens()
-    test_normalize_numbers_tanwin_carrier_alif()
-    test_normalize_text_empty_string()
-    test_normalize_text_enable_punc()
-    test_normalize_text_ellipsis_and_urdu_strip()
-    test_normalize_text_eot_token_custom()
-    test_normalize_text_eot_token_default()
-    test_normalize_text_eot_token_custom_marker_variants()
-    test_normalize_text_strips_generic_tags()
-    test_normalize_text_custom_eot_strips_other_tags_including_default()
-    test_normalize_text_letter_folding()
-    test_normalize_text_map_letters_override()
-    test_normalize_text_enable_special_tokens()
-    test_normalize_text_full()
+    for _name, _test in list(globals().items()):
+        if _name.startswith("test_"):
+            _test()
     print("ok")
-    test_normalize_text_tanwin_alif_folds_to_plain_alif()
-    test_normalize_numbers_edge_connectors_survive()
-    test_normalize_numbers_connector_only_span_is_not_zero()
-    test_normalize_numbers_two_ones_joined_by_connector_are_a_list()
-    test_normalize_numbers_case_insensitive_english()
-    test_normalize_numbers_hamza_spelled_words()
-    test_normalize_numbers_decomposed_unicode()
-    test_normalize_numbers_separate_numbers_stay_separate()
-    test_normalize_numbers_extended_arabic_indic_digits()
-    test_normalize_text_persian_lookalike_letters_fold()
-    test_normalize_text_presentation_forms_decompose()
-    test_normalize_numbers_vowelled_number_words()
-    test_normalize_numbers_plural_thousands()
-    test_normalize_numbers_compound_before_multiplier()
-    test_normalize_numbers_msa_nominative_and_feminine()
-    test_normalize_numbers_egyptian_and_levantine()
-    test_normalize_numbers_context_only_ones()
-    test_normalize_numbers_fractions_after_multiplier()
-    test_normalize_numbers_digits_with_multiplier()
-    test_normalize_text_keeps_decimal_point()
-    test_normalize_numbers_two_ones_are_a_range()
-    test_normalize_numbers_words_that_are_not_numbers_here()
-    test_normalize_text_percent_stripped_by_default()
-    test_normalize_text_keep_percent()
-    test_normalize_text_keep_time_colon()
-    test_normalize_text_enabled_punc_percent_and_colon()
-    test_normalize_text_percent_and_colon_idempotent()

@@ -4,7 +4,7 @@ See example.md for the same examples with their real output shown inline.
 """
 
 from asr_utils.normalization import normalize_text, normalize_numbers
-from asr_utils.normalization.normalization import MAP_LETTERS
+from asr_utils.normalization import LEADERBOARD_LETTERS, MAP_LETTERS, MAP_WORDS, SCORING_LETTERS
 
 
 def main():
@@ -60,6 +60,24 @@ def main():
     print(normalize_text("نسبة ٥٠٪ الساعة 6:00 مساء", keep_percent=True, keep_time_colon=True))
     # enable_punc keeps every colon instead, with no space inside a clock time
     print(normalize_text("قال: نعم الساعة 6:00", enable_punc=[":"]))
+
+    # spacing: a separate و joins the next word, joined words are separated
+    print(normalize_text("محمد و علي"))
+    print(normalize_text("محمد و علي", attach_waw=False))
+    print(normalize_text("انشاء الله"))
+    print(normalize_text("والحمدلله، مافي شي"))
+    # map_words: add one, remove one
+    print(normalize_text("قاللك", map_words={**MAP_WORDS, "قاللك": "قال لك"}))
+    print(normalize_text("مافي شي", map_words={k: v for k, v in MAP_WORDS.items() if k != "مافي"}))
+
+    # punctuation, dialect letters and sound labels
+    print(normalize_text("مرحبا،كيف"))
+    print(normalize_text("پيتزا و ڤيديو"))
+    print(normalize_text("نعم [music] [ قد أفلح المؤمنون ]"))
+
+    # presets for scoring
+    print(normalize_text("منذ البداية", map_letters=SCORING_LETTERS))
+    print(normalize_text("سؤال عن شيء", map_letters=LEADERBOARD_LETTERS))
 
 
 if __name__ == "__main__":

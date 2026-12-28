@@ -11,6 +11,8 @@ def normalize_text(
     map_letters: Dict[str, str] = MAP_LETTERS,
     keep_percent: bool = False,
     keep_time_colon: bool = False,
+    attach_waw: bool = True,
+    map_words: Dict[str, str] = MAP_WORDS,
 ) -> str: ...
 
 def normalize_numbers(text: str) -> str: ...
@@ -71,7 +73,7 @@ normalize_text("<noise> hello <junk> world <eot>", eot_token="<eot>", enable_spe
 **Add** a mapping on top of the default:
 
 ```python
-from asr_utils.normalization.normalization import MAP_LETTERS
+from asr_utils.normalization import MAP_LETTERS
 
 normalize_text("مدرسة", map_letters={**MAP_LETTERS, "ة": "ه"})
 # -> 'مدرسه'
@@ -162,6 +164,68 @@ gets no space after it:
 ```python
 normalize_text("قال: نعم الساعة 6:00", enable_punc=[":"])
 # -> 'قال: نعم الساعة 6:00'
+```
+
+## Spacing — separate و, and words written joined
+
+A separate "و" joins the next word, and words often written joined are
+separated, so a missing or extra space doesn't count as an error:
+
+```python
+normalize_text("محمد و علي")
+# -> 'محمد وعلي'
+normalize_text("محمد و علي", attach_waw=False)
+# -> 'محمد و علي'
+normalize_text("انشاء الله")
+# -> 'ان شاء الله'
+normalize_text("والحمدلله، مافي شي")
+# -> 'والحمد لله ما في شي'
+```
+
+`MAP_WORDS` (the `map_words` default) maps each joined spelling to the separate
+one: the forms of "ان شاء الله" and "ما شاء الله", "الحمد لله", names with "عبد",
+and common words with "يا", "ما" and "لي/لك". It only holds joined forms that
+aren't also another word. Add or remove one:
+
+```python
+from asr_utils.normalization import MAP_WORDS
+
+normalize_text("قاللك", map_words={**MAP_WORDS, "قاللك": "قال لك"})
+# -> 'قال لك'
+normalize_text("مافي شي", map_words={k: v for k, v in MAP_WORDS.items() if k != "مافي"})
+# -> 'مافي شي'
+```
+
+## Arabic punctuation, dialect letters and sound labels
+
+```python
+normalize_text("مرحبا،كيف")
+# -> 'مرحبا كيف'
+normalize_text("پيتزا و ڤيديو")
+# -> 'بيتزا وفيديو'
+```
+
+Only known sound labels are removed. Other bracketed text is speech:
+
+```python
+normalize_text("نعم [music] [ قد أفلح المؤمنون ]")
+# -> 'نعم قد افلح المؤمنون'
+```
+
+## Presets for scoring
+
+Many references write every "ة" as "ه" (all of MASC, our SADA), so use
+`SCORING_LETTERS` on both sides when scoring. It isn't the default, because
+training text should keep the correct spelling. `LEADERBOARD_LETTERS` has the
+letter folds of the Open Universal Arabic ASR Leaderboard, not its other rules:
+
+```python
+from asr_utils.normalization import LEADERBOARD_LETTERS, SCORING_LETTERS
+
+normalize_text("منذ البداية", map_letters=SCORING_LETTERS)
+# -> 'منذ البدايه'
+normalize_text("سؤال عن شيء", map_letters=LEADERBOARD_LETTERS)
+# -> 'سوال عن شي'
 ```
 
 See the `normalize_numbers` docstring for what is still not handled

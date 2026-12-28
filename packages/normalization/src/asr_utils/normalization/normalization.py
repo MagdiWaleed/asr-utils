@@ -1,6 +1,7 @@
 import re
 import unicodedata
 from decimal import Decimal
+from functools import lru_cache
 from typing import Dict, List
 
 URDU_CHARS_PATTERN = re.compile(
@@ -16,6 +17,46 @@ WHITESPACE_PATTERN = re.compile(r"\s+")
 MAP_LETTERS = {
     "أ": "ا", "إ": "ا",
     "آ": "ا", "ٱ": "ا", "ٲ": "ا", "ٳ": "ا",
+}
+# Ready-made map_letters for scoring. Many references write every ة as ه
+# (all of MASC, our SADA), so without the fold correct spelling is an error.
+SCORING_LETTERS = {**MAP_LETTERS, "ة": "ه"}
+# The letter folds of the Open Universal Arabic ASR Leaderboard. Not a default:
+# dropping ء makes different words equal ("ماء" water, "ما" what).
+LEADERBOARD_LETTERS = {**MAP_LETTERS, "ؤ": "و", "ئ": "ي", "ء": "", "پ": "ب", "ڤ": "ف"}
+
+# Words often written joined, and their separate spelling, so both score the
+# same. Passed as the map_words default. Picked from spacing-only mismatches in
+# 217k reference/hypothesis pairs, and only where the joined form isn't another
+# word: a general rule for "يا" or "ما" would break "ياخذ", "ياسر" and "مالك".
+# A leading و or ف is handled ("وانشالله").
+MAP_WORDS = {
+    **dict.fromkeys([
+        "انشاء الله", "انشاءالله", "انشالله", "انشاالله", "انشا الله",
+        "ان شاءالله", "ان شالله", "ان شاالله", "ان شا الله",
+    ], "ان شاء الله"),
+    **dict.fromkeys([
+        "ماشاء الله", "ماشاءالله", "ماشالله", "ماشاالله", "ماشا الله",
+        "ما شاءالله", "ما شالله", "ما شاالله", "ما شا الله",
+    ], "ما شاء الله"),
+    **dict.fromkeys(["الحمدلله", "الحمدالله", "الحمد الله"], "الحمد لله"),
+    **{"عبد" + name: "عبد " + name for name in (
+        "الله", "العزيز", "الرحمن", "الرحيم", "المجيد", "الملك", "الكريم", "السلام", "القادر",
+        "اللطيف", "المحسن", "الوهاب", "الرزاق", "الحميد", "الهادي", "الفتاح", "الناصر",
+        "الحليم", "الغني", "الستار", "الجبار", "الواحد",
+    )},
+    **{"يا" + word: "يا " + word for word in (
+        "رب", "ربي", "ريت", "ليت", "جماعة", "جماعه", "عيني", "عمري", "عمي", "ولدي",
+        "حبيبي", "اخي", "اخوي", "شباب", "دكتور",
+    )},
+    **{"ما" + word: "ما " + word for word in (
+        "في", "فيه", "فيها", "فيش", "هو", "هي", "زال", "زالت", "دام", "عاد", "ادري",
+        "عندي", "عندك", "عنده", "عندها", "عندنا", "عليك",
+    )},
+    "لابد": "لا بد", "كلشي": "كل شي", "بعدما": "بعد ما", "مثلما": "مثل ما", "زيما": "زي ما",
+    "قلتلك": "قلت لك", "قلتلكم": "قلت لكم", "قلتلي": "قلت لي", "قلتله": "قلت له",
+    "قلتيلي": "قلتي لي", "قالتلي": "قالت لي", "قوليلي": "قولي لي",
+    "اسمحلي": "اسمح لي", "احكيلك": "احكي لك",
 }
 
 # Number Conversion Maps
@@ -256,6 +297,17 @@ LOOKALIKE_LETTERS = str.maketrans({
     "ی": "ي", "ک": "ك", "ە": "ه", "ھ": "ه", "ہ": "ه", "ۃ": "ة",
 })
 
+# Letters written for sounds Arabic has no letter for, and the Maghrebi feh and
+# qaf. Folded to the nearest letter: the strip below used to delete them
+# mid-word ("پيتزا" → "يتزا"). A key in map_letters wins over these.
+DIALECT_LETTERS = {"پ": "ب", "ڤ": "ف", "ڢ": "ف", "ڨ": "ق", "گ": "ك", "چ": "ج"}
+
+# Arabic punctuation separates words, so it becomes a space like "," and "?"
+# do. The strip below used to delete it: "مرحبا،كيف" → "مرحباكيف".
+ARABIC_PUNCTUATION = "،؛؟۔"
+# "،" typed as a thousands separator ("1،000") is still one number.
+ARABIC_THOUSANDS_COMMA_PATTERN = re.compile(r"(?<=\d)،(?=\d{3}(?!\d))")
+
 # The Arabic percent sign (٪ U+066A) is the same symbol as "%". Folded so one
 # spelling reaches every later step: "٪" falls inside the Urdu/extended-Arabic
 # strip range, so without this it was deleted there while "%" survived, and
@@ -477,6 +529,9 @@ def normalize_numbers(text: str) -> str:
         before = match.string[:match.start()].split()
         after = match.string[match.end():].split()
         before = CONTEXT_PUNCTUATION_PATTERN.sub('', before[-1]).lower() if before else ""
+        # "وكل واحد" is the same context as "و كل واحد".
+        if before.startswith('و') and (before[1:] in PRONOUN_PREVIOUS_WORDS or ORDINAL_PATTERN.match(before[1:])):
+            before = before[1:]
         after = [CONTEXT_PUNCTUATION_PATTERN.sub('', w).lower() for w in after[:2]]
         out, run = [], []
         for word, orig, is_number in zip(words, original, _classify_number_words(words, before, after)):
@@ -512,6 +567,35 @@ ELLIPSIS_PATTERN = re.compile(r"\.(?:\s*\.)+")
 # the first ">", which is fine, real transcript tags aren't nested.
 TAG_PATTERN = re.compile(r"<[^<>]*>")
 
+# Sound labels in brackets, "[music]" or "(ضحك)". Only known labels, because
+# transcripts also bracket real speech ("[ قد أفلح المؤمنون ]").
+SOUND_LABELS = (
+    "music", "noise", "singing", "screaming", "sniffing", "crying", "coughing", "applause",
+    "silence", "laugh", "laughs", "laughing", "laughter", "موسيقى", "موسيقي", "ضحك", "يضحك",
+    "تضحك", "ضحكة", "صراخ", "تصفيق", "بكاء", "يبكي", "غناء", "يسعل", "سعال", "ضوضاء", "صمت",
+)
+SOUND_TAG_PATTERN = re.compile(
+    r"\[\s*(?:صوت\s[^\[\]]*|" + "|".join(SOUND_LABELS) + r")\s*\]"
+    r"|[({]\s*(?:" + "|".join(SOUND_LABELS) + r")\s*[)}]", re.IGNORECASE)
+
+# "و" standing alone before a word. It is written attached in Arabic
+# ("محمد وعلي"), and a separate one was 58% of all spacing-only mismatches.
+# Not before a token placeholder or punctuation.
+DETACHED_WAW_PATTERN = re.compile(r"(?<!\S)(?:و\s+)+(?=[ء-يa-z0-9])")
+
+
+@lru_cache(maxsize=32)
+def _word_map(map_words, map_letters):
+    """(pattern, lookup) for map_words, spelled the way map_letters leaves the text."""
+    def fold(t):
+        for src, tgt in map_letters:
+            t = t.replace(src, tgt)
+        return t
+
+    lookup = {fold(k): fold(v) for k, v in map_words}
+    keys = "|".join(re.escape(k).replace(r"\ ", r"\s+") for k in sorted(lookup, key=len, reverse=True))
+    return re.compile(rf"(?<![ء-يa-z0-9_])([وف]?)({keys})(?![ء-يa-z0-9_])"), lookup
+
 # A "." that isn't a decimal point. The punctuation strip keeps dots and then
 # removes only these, so "3.5" survives even when "." isn't enabled punctuation
 # (it used to become "3 5", a different number).
@@ -541,6 +625,8 @@ def normalize_text(
     map_letters: Dict[str, str] = MAP_LETTERS,
     keep_percent: bool = False,
     keep_time_colon: bool = False,
+    attach_waw: bool = True,
+    map_words: Dict[str, str] = MAP_WORDS,
 ) -> str:
     """Normalize Arabic/English ASR transcript text.
 
@@ -578,11 +664,21 @@ def normalize_text(
             still stripped. False (default) strips it, so "6:00" becomes
             "6 00". Unrelated to ":" in enable_punc, which keeps every
             colon.
+        attach_waw: join a separate "و" to the next word ("محمد و علي" ->
+            "محمد وعلي", "و 5" -> "و5"), so its spacing never matters.
+            True (default); False leaves it as written.
+        map_words: joined words to write separately, defaults to MAP_WORDS
+            above ("انشاء الله" and "انشالله" -> "ان شاء الله", "الحمدلله"
+            -> "الحمد لله", "مافي" -> "ما في"). Whole words only. Pass
+            {**MAP_WORDS, "joined": "separate"} to add one, a filtered copy
+            to remove one, or {} to turn it off.
 
     Returns:
         Normalized text. Any "<...>" tag span (e.g. "<afdaslk>",
         "<noise>") is stripped entirely, brackets and contents, except
-        eot_token (if given) and any enable_special_tokens.
+        eot_token (if given) and any enable_special_tokens. So are sound
+        labels in brackets ("[music]", "[ضحك]"); other bracketed text is
+        speech and keeps its words.
     """
     if not text:
         return ""
@@ -602,6 +698,9 @@ def normalize_text(
     # Before number matching, so "اثنین" (Persian ی) and "ﺛﻼﺛﺔ" convert too.
     text = PRESENTATION_FORMS_PATTERN.sub(lambda m: unicodedata.normalize("NFKC", m.group(0)), text)
     text = text.translate(LOOKALIKE_LETTERS)
+    text = text.translate(str.maketrans({k: v for k, v in DIALECT_LETTERS.items() if k not in map_letters}))
+    if "،" not in (enable_punc or ()):
+        text = ARABIC_THOUSANDS_COMMA_PATTERN.sub(",", text)
     # Before the Urdu/extended-Arabic strip further down, which deletes "٪".
     text = text.translate(PERCENT_SIGN)
 
@@ -624,11 +723,17 @@ def normalize_text(
     for i, token in enumerate(special_tokens):
         if token in text:
             text = text.replace(token, f" __SPECIAL_TOKEN_{i}__ ")
-    text = TAG_PATTERN.sub("", text)
+    # A space, not "": "hello<noise>world" is two words.
+    text = TAG_PATTERN.sub(" ", text)
+    text = SOUND_TAG_PATTERN.sub(" ", text)
 
     # 1. Basic normalization
     text = text.lower()
     text = unicodedata.normalize("NFC", text)
+
+    for mark in ARABIC_PUNCTUATION:
+        if mark not in (enable_punc or ()):
+            text = text.replace(mark, " ")
 
     # Strip Urdu/Persian/Extended Arabic contamination, but spare any
     # character that's explicitly configured as keepable punctuation
@@ -675,6 +780,13 @@ def normalize_text(
         text = NON_TIME_COLON_PATTERN.sub(" ", text)
     if keep_percent and "%" not in (enable_punc or ()):
         text = STRAY_PERCENT_PATTERN.sub(" ", text)
+
+    # Spacing: before the tokens come back, so "و <eot>" isn't joined.
+    if attach_waw:
+        text = DETACHED_WAW_PATTERN.sub(lambda m: "و" * m.group(0).count("و"), text)
+    if map_words:
+        pattern, lookup = _word_map(tuple(map_words.items()), tuple(map_letters.items()))
+        text = pattern.sub(lambda m: m.group(1) + lookup[WHITESPACE_PATTERN.sub(" ", m.group(2))], text)
 
     # Re-insert eot_token
     if active_eot and " __eot_token__ " in text:

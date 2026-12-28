@@ -4,9 +4,9 @@ What we found by checking the
 [Open Universal Arabic ASR Leaderboard](https://github.com/Natural-Language-Processing-Elm/open_universal_arabic_asr_leaderboard)
 (December 2026), and where each fix belongs.
 
-**Status:** nothing in the first table is finished yet. The work is tracked in
-[#3](https://github.com/MagdiWaleed/asr-utils/issues/3) (normalization) and
-[#4](https://github.com/MagdiWaleed/asr-utils/issues/4) (WER).
+**Status:** the `normalize_text` row is done in `asr-normalization` 4.0.0
+([#3](https://github.com/MagdiWaleed/asr-utils/issues/3)). The WER function is still
+open in [#4](https://github.com/MagdiWaleed/asr-utils/issues/4).
 
 ## Where each fix goes
 
@@ -61,18 +61,15 @@ retrain, or leave those test clips out of the score.
 
 ## What works today
 
-Fair score, using the existing `map_letters` option:
+Fair score, using the `SCORING_LETTERS` preset (`ة` = `ه`):
 
 ```python
 from asr_utils.metrics import calculate_wer
-from asr_utils.normalization import normalize_text
-from asr_utils.normalization.normalization import MAP_LETTERS
-
-FAIR = {**MAP_LETTERS, "ة": "ه"}
+from asr_utils.normalization import SCORING_LETTERS, normalize_text
 
 def fair_wer(references, hypotheses):
-    refs = [normalize_text(t, map_letters=FAIR) for t in references]
-    hyps = [normalize_text(t, map_letters=FAIR) for t in hypotheses]
+    refs = [normalize_text(t, map_letters=SCORING_LETTERS) for t in references]
+    hyps = [normalize_text(t, map_letters=SCORING_LETTERS) for t in hypotheses]
     return calculate_wer(refs, hyps)
 
 fair_wer(["منذ البدايه"], ["منذ البداية"])

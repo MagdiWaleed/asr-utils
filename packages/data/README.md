@@ -51,10 +51,9 @@ on both the reference and the model output before scoring, otherwise a correct �
 counts as an error:
 
 ```python
-from asr_utils.normalization import normalize_text
-from asr_utils.normalization.normalization import MAP_LETTERS
+from asr_utils.normalization import SCORING_LETTERS, normalize_text
 
-normalize_text(text, map_letters={**MAP_LETTERS, "ة": "ه"})
+normalize_text(text, map_letters=SCORING_LETTERS)
 ```
 
 Hours, sample counts, subsets and the card's charts are computed on every run.
