@@ -5,8 +5,9 @@ What we found by checking the
 (December 2026), and where each fix belongs.
 
 **Status:** the `normalize_text` row is done in `asr-normalization` 4.0.0
-([#3](https://github.com/MagdiWaleed/asr-utils/issues/3)). The WER function is still
-open in [#4](https://github.com/MagdiWaleed/asr-utils/issues/4).
+([#3](https://github.com/MagdiWaleed/asr-utils/issues/3)), and the WER function in
+`asr-metrics` 1.1.0 ([#4](https://github.com/MagdiWaleed/asr-utils/issues/4)). It also
+leaves broken references out of the fair score, and reports each one.
 
 ## Where each fix goes
 
@@ -61,26 +62,22 @@ retrain, or leave those test clips out of the score.
 
 ## What works today
 
-Fair score, using the `SCORING_LETTERS` preset (`ة` = `ه`):
-
 ```python
-from asr_utils.metrics import calculate_wer
-from asr_utils.normalization import SCORING_LETTERS, normalize_text
+from asr_utils.metrics import score_wer
 
-def fair_wer(references, hypotheses):
-    refs = [normalize_text(t, map_letters=SCORING_LETTERS) for t in references]
-    hyps = [normalize_text(t, map_letters=SCORING_LETTERS) for t in hypotheses]
-    return calculate_wer(refs, hyps)
-
-fair_wer(["منذ البدايه"], ["منذ البداية"])
-# -> 0.0   (0.5 without the fold)
+result = score_wer(["منذ البدايه"], ["منذ البداية"])
+result.leaderboard_wer
+# -> 0.5
+result.fair_wer
+# -> 0.0
 ```
 
-For a score to compare with the leaderboard, use its own `eval.py`.
+`leaderboard_wer` uses the leaderboard's own text rules and matched its `eval.py`
+normalizer on all six sets. To submit a score there, still use `eval.py` itself.
 
 ## Not known yet
 
 - Whether MASC is missing rows compared with the original IEEE release. We only
   compared it with a Hugging Face copy.
 - Whether Common Voice or MGB-2 test clips also appear in their training data.
-- What the unclear SADA clips really say. Nobody has listened to them.
+- What the 142 SADA clips labelled "unclear" really say.

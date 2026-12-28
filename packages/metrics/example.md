@@ -16,13 +16,27 @@ def calculate_cer(
 ) -> float: ...
 ```
 
+```python
+def score_wer(
+    reference: List[str],
+    hypothesis: List[str],
+    ids: Optional[Sequence[str]] = None,
+    durations: Optional[Sequence[float]] = None,
+    skip: Optional[Callable[[str], Union[str, bool, None]]] = None,
+    bad_clips: Dict[str, str] = BAD_CLIPS,
+    runaway_words: int = 10,
+) -> WerResult: ...
+
+def check_sample(text: Optional[str], duration: Optional[float] = None) -> Tuple[str, str, str]: ...
+```
+
 `DEFAULT_SPLIT_REPEATED_WORDS` (also importable directly):
 
 ```python
 ['لا']
 ```
 
-Both return a fraction (`0.0+`, can exceed `1.0` with many insertions).
+`calculate_wer` and `calculate_cer` return a fraction (`0.0+`, can exceed `1.0` with many insertions).
 Multiply by 100 for a percentage. `reference`/`hypothesis` can each be a
 single string, or equal-length lists of strings for batch scoring.
 
@@ -95,6 +109,91 @@ doesn't merge with it):
 calculate_wer("لالالالا", "لا لا لا لا", split_repeated_words=[])
 # -> 4.0
 ```
+
+## score_wer — two lists in, a full report out
+
+Pass raw text. Needs `asr-normalization` 4.0.0 or later.
+
+```python
+from asr_utils.metrics import score_wer
+
+refs = ["منذ البدايه و انشاء الله", "الاولاد غير واضح", "طيب يلا [music]", "نعم"]
+hyps = ["منذ البداية وان شاء الله", "الاولاد هنا", "طيب يلا", "نعم" + " نعم" * 12]
+result = score_wer(refs, hyps, ids=["c1", "c2", "c3", "c4"])
+```
+
+```python
+round(result.leaderboard_wer, 3), round(result.fair_wer_all, 3), round(result.fair_wer, 3)
+# -> (1.636, 1.273, 1.5)
+```
+
+- `leaderboard_wer`: every row, with the exact text rules of the Open Universal
+  Arabic ASR Leaderboard.
+- `fair_wer`: `ة` = `ه`, spacing and number style ignored, broken references left out.
+- `fair_wer_all`: the same rules on every row, so you can see what filtering changed.
+
+What was left out or cleaned, with the clip IDs:
+
+```python
+result.rows, result.fair_rows
+# -> (4, 3)
+result.dropped
+# -> {'unclear': ['c2']}
+result.cleaned
+# -> {'tag_removed': ['c3']}
+```
+
+Runaway outputs are model errors, so they are counted but never dropped:
+
+```python
+result.runaway_count
+# -> 1
+round(result.runaway_wer_points, 1)
+# -> 109.1
+```
+
+`result.exception` lists every sample that needs a look, with the reason. It's an
+empty list when nothing was wrong:
+
+```python
+result.exception[0].reason
+# -> 'unclear'
+str(result.exception[0])
+# -> 'c2 dropped: the reference says "unclear" where speech wasn\'t transcribed'
+[e.reason for e in result.exception]
+# -> ['unclear', 'tag_removed', 'runaway']
+score_wer(["نعم اكيد"], ["نعم اكيد"]).exception
+# -> []
+```
+
+Your own filter gets the reference only, so every model is scored on the same rows:
+
+```python
+score_wer(["نعم اكيد", "تجربة"], ["نعم اكيد", "x"], skip=lambda ref: "test call" if ref == "تجربة" else None).dropped
+# -> {'test call': [1]}
+```
+
+The `asr_utils.metrics` logger gives one warning with the counts, and each sample at
+INFO level (`logging.basicConfig(level=logging.INFO)`). It never logs the text.
+
+Pass `ids` and `durations` (seconds) when you have them: some broken references in the
+public test sets can only be found by clip ID or by their length.
+
+## check_sample — the filter on its own
+
+```python
+from asr_utils.metrics import check_sample
+
+check_sample("طيب يلا {موسيقى}")
+# -> ('clean', 'tag_removed', 'طيب يلا')
+check_sample("[ضحك]")
+# -> ('drop', 'tag_only', '[ضحك]')
+check_sample("احب الموسيقى")
+# -> ('keep', '', 'احب الموسيقى')
+```
+
+It only looks at the reference. Real speech in brackets, laughter, dialect and mixed
+English are kept.
 
 ## Validated against real data
 

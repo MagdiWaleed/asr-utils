@@ -1,7 +1,7 @@
 # asr-metrics
 
 WER/CER for ASR evaluation. Replaces `jiwer`. Standard Levenshtein
-distance, pure stdlib, no dependencies.
+distance, pure stdlib, no dependencies (`score_wer` also needs `asr-normalization`).
 
 ```python
 from asr_utils.metrics import calculate_wer, calculate_cer
@@ -12,6 +12,24 @@ calculate_cer(reference, hypothesis)
 
 `reference`/`hypothesis` are each a single string, or equal-length lists
 of strings for batch (pooled) scoring.
+
+## A full report from two lists
+
+```python
+from asr_utils.metrics import score_wer
+
+result = score_wer(references, model_outputs)     # raw text; ids= and durations= if you have them
+
+result.leaderboard_wer      # comparable with the Open Universal Arabic ASR Leaderboard
+result.fair_wer             # spelling and spacing ignored, broken references left out
+result.dropped              # {"unclear": [clip IDs], ...}
+result.runaway_count        # outputs that repeat endlessly
+
+if result.exception:        # empty list when nothing was wrong
+    print(result.exception[0].reason)
+```
+
+Needs `asr-normalization` 4.0.0 or later. More in [`example.md`](example.md).
 
 ## Equations
 
@@ -41,8 +59,8 @@ optimal alignment.
 
 ## split_repeated_words
 
-Both functions take an opt-in `split_repeated_words` param, defaulting
-to `DEFAULT_SPLIT_REPEATED_WORDS` (`["لا"]`, corpus-verified). It fixes
+`calculate_wer` and `calculate_cer` take a `split_repeated_words` param, on by
+default with `DEFAULT_SPLIT_REPEATED_WORDS` (`["لا"]`, corpus-verified). It fixes
 word-level WER/CER blowing up on a glued-repetition spacing artifact
 (some transcripts write `"لالالالا"` where a hypothesis says
 `"لا لا لا لا"`, same content, previously scored as 4 errors). See

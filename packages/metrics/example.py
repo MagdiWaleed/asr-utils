@@ -3,7 +3,7 @@
 See example.md for the same examples with their real output shown inline.
 """
 
-from asr_utils.metrics import calculate_wer, calculate_cer, DEFAULT_SPLIT_REPEATED_WORDS
+from asr_utils.metrics import calculate_wer, calculate_cer, check_sample, score_wer, DEFAULT_SPLIT_REPEATED_WORDS
 
 
 def main():
@@ -33,6 +33,27 @@ def main():
     # default, doesn't merge with it)
     print(calculate_wer("لالالالا", "لا لا لا لا", split_repeated_words=[]))
     print(calculate_wer("مهمه شي", "مهمه شي"))  # untouched, "مهمه" isn't in the default list
+
+    # score_wer: leaderboard WER, fair WER and what was wrong, in one call.
+    # Needs asr-normalization 4.0.0 or later.
+    refs = ["منذ البدايه و انشاء الله", "الاولاد غير واضح", "طيب يلا [music]", "نعم"]
+    hyps = ["منذ البداية وان شاء الله", "الاولاد هنا", "طيب يلا", "نعم" + " نعم" * 12]
+    result = score_wer(refs, hyps, ids=["c1", "c2", "c3", "c4"])
+    print(round(result.leaderboard_wer, 3), round(result.fair_wer_all, 3), round(result.fair_wer, 3))
+    print(result.rows, result.fair_rows, result.dropped, result.cleaned)
+    print(result.runaway_count, round(result.runaway_wer_points, 1))
+    print(result.exception[0].reason)
+    for e in result.exception:
+        print(e)
+    # nothing wrong: an empty list
+    print(score_wer(["نعم اكيد"], ["نعم اكيد"]).exception)
+    # your own filter, called with the reference only
+    print(score_wer(["نعم اكيد", "تجربة"], ["نعم اكيد", "x"], skip=lambda ref: "test call" if ref == "تجربة" else None).dropped)
+
+    # check_sample: the filter on its own
+    print(check_sample("طيب يلا {موسيقى}"))
+    print(check_sample("[ضحك]"))
+    print(check_sample("احب الموسيقى"))
 
 
 if __name__ == "__main__":
