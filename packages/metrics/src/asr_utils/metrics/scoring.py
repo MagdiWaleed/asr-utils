@@ -4,7 +4,8 @@ from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Sequence, Union
 
 from .filtering import BAD_CLIPS, REASONS, check_sample
-from .metrics import _edit_distance
+from .metrics import _edit_distance, _edit_distance_any_spacing
+from .spelling import COMBINED_LETTERS, COMBINED_WORDS
 
 logger = logging.getLogger("asr_utils.metrics")
 
@@ -29,16 +30,17 @@ def _leaderboard_normalize(text: str) -> str:
 _FAIR_LETTERS = {"ة": "ه"}
 
 
-def _fair_normalizer() -> Callable[[str], str]:
+def _normalizer(extra_letters: Dict[str, str], extra_words: Dict[str, str]) -> Callable[[str], str]:
     # Imported here, so calculate_wer/calculate_cer keep working without it.
     try:
-        from asr_utils.normalization import MAP_LETTERS, normalize_text
+        from asr_utils.normalization import MAP_LETTERS, MAP_WORDS, normalize_text
     except ImportError as e:
         raise ImportError(
             "score_wer needs asr-normalization 4.0.0 or later: pip install "
             '"git+https://github.com/MagdiWaleed/asr-utils.git@main#subdirectory=packages/normalization"') from e
-    letters = {**MAP_LETTERS, **_FAIR_LETTERS}
-    return lambda text: normalize_text(text, map_letters=letters)
+    letters = {**MAP_LETTERS, **extra_letters}
+    words = {**MAP_WORDS, **extra_words}
+    return lambda text: normalize_text(text, map_letters=letters, map_words=words)
 
 
 @dataclass
@@ -61,6 +63,7 @@ class WerResult:
     """What score_wer returns. WERs are fractions (0.25 = 25%)."""
     leaderboard_wer: float          # every row, the leaderboard's text rules
     fair_wer: float                 # broken references dropped or cleaned
+    combined_wer: float             # the lowest: fair_wer's rows, every spelling fold, spaces ignored
     fair_wer_all: float             # the same text rules on every row, to see what filtering changed
     runaway_count: int
     runaway_wer_points: float       # percentage points these outputs add to leaderboard_wer
@@ -79,14 +82,19 @@ def score_wer(
     skip: Optional[Callable[[str], Union[str, bool, None]]] = None,
     bad_clips: Dict[str, str] = BAD_CLIPS,
     runaway_words: int = 10,
+    combined_letters: Dict[str, str] = COMBINED_LETTERS,
+    combined_words: Dict[str, str] = COMBINED_WORDS,
 ) -> WerResult:
     """Score two equal-length lists: leaderboard WER, fair WER and runaway outputs.
 
     leaderboard_wer uses the exact text rules of the Open Universal Arabic ASR
     Leaderboard on every row. fair_wer uses normalize_text and also
-    treats ة and ه as the same, so spelling, spacing and number style don't count as errors, and
-    leaves out samples whose reference is broken (see check_sample). Pass raw
-    text, not normalized text.
+    treats ة and ه as the same, so spacing and number style don't count as
+    errors, and leaves out samples whose reference is broken (see check_sample).
+    combined_wer uses every method to get the lowest WER: fair_wer's text and
+    rows, plus combined_letters, combined_words, and spaces ignored completely
+    ("مالك" = "ما لك"). It is the most lenient, and can hide a few real errors
+    ("ماء" = "ما"). Pass raw text, not normalized text.
 
     Args:
         reference: ground-truth texts.
@@ -102,6 +110,11 @@ def score_wer(
         runaway_words: an output more than this many words longer than its
             reference is a runaway (a model repeating itself). Runaways are
             model errors, so they are reported but never dropped.
+        combined_letters: letters combined_wer treats as the same, added to
+            normalize_text's MAP_LETTERS. See COMBINED_LETTERS for what each does.
+        combined_words: {spelling: word} that combined_wer treats as the same,
+            added to normalize_text's MAP_WORDS. See COMBINED_WORDS for what each
+            does. Pass {**COMBINED_WORDS, "x": "y"} to add one, {} to turn it off.
 
     Returns:
         WerResult. `result.exception` is an empty list when nothing was wrong,
@@ -118,7 +131,8 @@ def score_wer(
     for name, values in (("hypothesis", hypothesis), ("ids", ids), ("durations", durations)):
         if len(values) != n:
             raise ValueError(f"reference and {name} must have the same length, got {n} and {len(values)}")
-    fair_normalize = _fair_normalizer()
+    fair_normalize = _normalizer(_FAIR_LETTERS, {})
+    combined_normalize = _normalizer(combined_letters, combined_words)
 
     exceptions: List[SampleException] = []
     dropped: Dict[str, list] = {}
@@ -129,10 +143,10 @@ def score_wer(
         exceptions.append(e)
         logger.info("%s", e)
 
-    leaderboard, fair_all, fair = [0, 0], [0, 0], [0, 0]      # [errors, reference words]
+    leaderboard, fair_all, fair, combined = [0, 0], [0, 0], [0, 0], [0, 0]      # [errors, reference words]
 
-    def add(total, ref_words, hyp_words):
-        errors = _edit_distance(ref_words, hyp_words)
+    def add(total, ref_words, hyp_words, distance=_edit_distance):
+        errors = distance(ref_words, hyp_words)
         total[0] += errors
         total[1] += len(ref_words)
         return errors
@@ -176,6 +190,7 @@ def score_wer(
             note(i, "dropped", reason)
             continue
         fair_rows += 1
+        add(combined, combined_normalize(text).split(), combined_normalize(hyp).split(), _edit_distance_any_spacing)
         if action == "clean":
             cleaned.setdefault(reason, []).append(ids[i])
             note(i, "cleaned", reason)
@@ -184,7 +199,7 @@ def score_wer(
             fair[0] += errors
             fair[1] += len(ref_words)
 
-    if not leaderboard[1] or not fair[1]:
+    if not leaderboard[1] or not fair[1] or not combined[1]:
         raise ValueError(f"no reference words left to score ({n - fair_rows} of {n} samples dropped)")
     if exceptions:
         counts: Dict[str, int] = {}
@@ -195,6 +210,7 @@ def score_wer(
     return WerResult(
         leaderboard_wer=leaderboard[0] / leaderboard[1],
         fair_wer=fair[0] / fair[1],
+        combined_wer=combined[0] / combined[1],
         fair_wer_all=fair_all[0] / fair_all[1],
         runaway_count=runaways,
         runaway_wer_points=100 * runaway_errors / leaderboard[1],

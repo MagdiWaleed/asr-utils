@@ -1,4 +1,4 @@
-from typing import List, Optional, Union
+from typing import List, Union
 
 
 def _edit_distance(a: list, b: list) -> int:
@@ -21,32 +21,40 @@ def _edit_distance(a: list, b: list) -> int:
     return previous[m]
 
 
+def _edit_distance_any_spacing(a: List[str], b: List[str]) -> int:
+    """Word edit distance where only the letters matter, not where the spaces are:
+    "مالك" matches "ما لك" at no cost. Never higher than _edit_distance."""
+    if a == b:
+        return 0
+    rows = [list(range(len(b) + 1))]
+    for i in range(1, len(a) + 1):
+        previous, current = rows[-1], [i]
+        for j in range(1, len(b) + 1):
+            x, y = a[i - 1], b[j - 1]
+            best = 1 + min(previous[j - 1], previous[j], current[j - 1])
+            # Walk back, joining words on the shorter side, until both match.
+            k, m = i - 1, j - 1
+            while x != y:
+                if len(x) < len(y) and k and y.endswith(x):
+                    k -= 1
+                    x = a[k] + x
+                elif len(x) > len(y) and m and x.endswith(y):
+                    m -= 1
+                    y = b[m] + y
+                else:
+                    break
+            else:
+                best = min(best, rows[k][m])
+            current.append(best)
+        rows.append(current)
+    return rows[-1][-1]
+
+
 def _as_list(x):
     return x if isinstance(x, list) else [x]
 
 
-def _split_repeated_words(text: str, words_to_split: Optional[List[str]]) -> str:
-    """Split a token that's an exact glued repetition of one of
-    words_to_split ("لالالالا" -> "لا لا لا لا" for words_to_split=["لا"]).
-    Whole-token match only, never a substring, so a real word that merely
-    contains a repeated pattern internally (e.g. "مهمه", "امام") is never
-    touched unless that exact word is itself in the list."""
-    words_to_split = [w for w in (words_to_split or []) if w]
-    if not words_to_split:
-        return text
-    out = []
-    for tok in text.split(" "):
-        for w in words_to_split:
-            n = len(tok) // len(w)
-            if n >= 2 and tok == w * n:
-                out.extend([w] * n)
-                break
-        else:
-            out.append(tok)
-    return " ".join(out)
-
-
-def _pooled_rate(reference, hypothesis, tokenize, unit_name: str, split_repeated_words) -> float:
+def _pooled_rate(reference, hypothesis, tokenize, unit_name: str) -> float:
     refs = _as_list(reference)
     hyps = _as_list(hypothesis)
     if len(refs) != len(hyps):
@@ -54,9 +62,6 @@ def _pooled_rate(reference, hypothesis, tokenize, unit_name: str, split_repeated
     total_distance = 0
     total_units = 0
     for ref, hyp in zip(refs, hyps):
-        if split_repeated_words:
-            ref = _split_repeated_words(ref, split_repeated_words)
-            hyp = _split_repeated_words(hyp, split_repeated_words)
         ref_units = tokenize(ref)
         total_distance += _edit_distance(ref_units, tokenize(hyp))
         total_units += len(ref_units)
@@ -68,7 +73,6 @@ def _pooled_rate(reference, hypothesis, tokenize, unit_name: str, split_repeated
 def calculate_wer(
     reference: Union[str, List[str]],
     hypothesis: Union[str, List[str]],
-    split_repeated_words: Optional[List[str]] = None,
 ) -> float:
     """Word Error Rate: (substitutions + deletions + insertions) / reference word count.
 
@@ -82,39 +86,30 @@ def calculate_wer(
         reference: ground-truth text, or list of ground-truth texts.
         hypothesis: predicted text, or list of predicted texts (same
             length as reference if both are lists).
-        split_repeated_words: off by default, so words written joined count
-            as errors like any other mismatch. Pass a list (e.g. ["لا"]) to
-            split a token that is entirely one of these words repeated
-            ("لالالالا" -> "لا لا لا لا") in both texts before scoring.
 
     Returns:
         Error rate as a fraction (0.0+, can exceed 1.0 with many
         insertions). Multiply by 100 for a percentage.
     """
-    return _pooled_rate(reference, hypothesis, str.split, "word", split_repeated_words)
+    return _pooled_rate(reference, hypothesis, str.split, "word")
 
 
 def calculate_cer(
     reference: Union[str, List[str]],
     hypothesis: Union[str, List[str]],
-    split_repeated_words: Optional[List[str]] = None,
 ) -> float:
     """Character Error Rate: (substitutions + deletions + insertions) / reference character count.
 
-    Same batch/pooling and split_repeated_words semantics as
-    calculate_wer, see its docstring. Operates on the raw character
-    sequence, whitespace counts as a character like any other (so
-    split_repeated_words affects this too, the inserted spaces are real
-    characters).
+    Same batch/pooling as calculate_wer, see its docstring. Operates on the
+    raw character sequence, whitespace counts as a character like any other.
 
     Args:
         reference: ground-truth text, or list of ground-truth texts.
         hypothesis: predicted text, or list of predicted texts (same
             length as reference if both are lists).
-        split_repeated_words: see calculate_wer.
 
     Returns:
         Error rate as a fraction (0.0+, can exceed 1.0 with many
         insertions). Multiply by 100 for a percentage.
     """
-    return _pooled_rate(reference, hypothesis, list, "character", split_repeated_words)
+    return _pooled_rate(reference, hypothesis, list, "character")

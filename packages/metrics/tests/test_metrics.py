@@ -70,27 +70,9 @@ def test_cer_empty_reference_raises():
     assert _raises(calculate_cer, "", "abc")
 
 
-def test_joined_repeated_words_count_as_errors_by_default():
+def test_joined_repeated_words_count_as_errors():
     assert calculate_wer("لالالالا", "لا لا لا لا") == 4.0
     assert calculate_cer("لالالالا", "لا لا لا لا") == 3 / 8
-
-
-def test_split_repeated_words_is_opt_in():
-    assert calculate_wer("لالالالا", "لا لا لا لا", split_repeated_words=["لا"]) == 0.0
-    assert calculate_cer("لالالالا", "لا لا لا لا", split_repeated_words=["لا"]) == 0.0
-    assert calculate_wer("لالالالا", "لا لا لا لا", split_repeated_words=["يا"]) == 4.0
-
-
-def test_split_repeated_words_only_touches_whitelisted_word():
-    # a real word with the same repeated-pair shape is untouched unless
-    # it's explicitly in the list
-    assert calculate_wer("مهمه شي", "مهمه شي", split_repeated_words=["لا"]) == 0.0
-
-
-def test_split_repeated_words_batch_mode():
-    refs = ["لالالالا", "hello"]
-    hyps = ["لا لا لا لا", "hello"]
-    assert calculate_wer(refs, hyps, split_repeated_words=["لا"]) == 0.0
 
 
 if __name__ == "__main__":
@@ -106,8 +88,5 @@ if __name__ == "__main__":
     test_cer_counts_whitespace()
     test_cer_batch_is_pooled()
     test_cer_empty_reference_raises()
-    test_joined_repeated_words_count_as_errors_by_default()
-    test_split_repeated_words_is_opt_in()
-    test_split_repeated_words_only_touches_whitelisted_word()
-    test_split_repeated_words_batch_mode()
+    test_joined_repeated_words_count_as_errors()
     print("ok")

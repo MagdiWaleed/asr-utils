@@ -37,6 +37,8 @@ result.leaderboard_wer
 # -> 0.42857142857142855
 result.fair_wer
 # -> 0.0
+result.combined_wer
+# -> 0.0
 result.dropped
 # -> {'unclear': ['b']}
 result.exception[0].reason
@@ -47,6 +49,7 @@ result.exception[0].reason
 |---|---|
 | `leaderboard_wer` | Every row, with the text rules of the Open Universal Arabic ASR Leaderboard |
 | `fair_wer` | Uses `normalize_text` and treats `ة` and `ه` as the same. Broken references are left out |
+| `combined_wer` | Every method together, for the lowest WER: `fair_wer`, plus the letters and words below, and spaces ignored (`اسويلك` = `اسوي لك`) |
 | `fair_wer_all` | The same rules on every row, so you see what leaving rows out changed |
 | `dropped`, `cleaned` | Clip IDs left out of `fair_wer`, or scored with a sound tag removed, by reason |
 | `runaway_count`, `runaway_wer_points` | Outputs more than 10 words longer than the reference, and what they add to `leaderboard_wer`. Counted, never dropped |
@@ -59,6 +62,35 @@ result.exception[0].reason
 - The `asr_utils.metrics` logger warns with the counts. It never logs the text.
 
 Needs `asr-normalization` 4.0.0 or later. More in [`example.md`](example.md).
+
+### What combined_wer treats as the same
+
+On by default. Change them with `combined_letters=` and `combined_words=`.
+
+| Letters (`COMBINED_LETTERS`) | What it does | Side effect |
+|---|---|---|
+| `ة` → `ه` | Many references write every `ة` as `ه`: `البداية` = `البدايه` | |
+| `ى` → `ي` | The final letter is often swapped: `إلى` = `إلي` | `على` = `علي` |
+| `ؤ` → `و` | Hamza left out: `سؤال` = `سوال` | |
+| `ئ` → `ي` | Hamza left out: `دقائق` = `دقايق` | |
+| `ء` removed | Hamza left out: `شيء` = `شي` | `ماء` = `ما` |
+
+| Words (`COMBINED_WORDS`) | What it does |
+|---|---|
+| `الي` → `اللي` | "Which" written with one `ل`. Side effect: `إلى` = `اللي` |
+| `انتي` `انته` `انتا` → `انت` | The last short vowel written as a letter |
+| `انو` → `انه`, `لانو` → `لانه`, `عندو` → `عنده` | The "his/it" ending written as it sounds |
+| `انتو` → `انتوا`, `كانو` → `كانوا`, `قالو`, `شوفو`, `تنسو` | The silent `ا` left out |
+| `هاذا` `هادا` `هاظا` → `هذا`, `هاذي` → `هذي`, `دا` → `ده`, `كدا` → `كده`, `هاداك`, `هادشي` | "This", "that" and "like this" spelled as they sound |
+| `ايوا` → `ايوه`, `بكرا` → `بكره`, `برضو` → `برضه`, `هسا`, `برا`, `لسا`, `يما`, `يبا`, `يوبا` | The final `ه` written as `ا` or `و` |
+| `رح` → `راح`, `معاك` → `معك`, `معاه`, `معاي`, `معايا`, `ليا`, `ويش`, `لاكن`, `يللا`, `يلاه`, `داود`, `الفلم`, `تليفزيون` | A long vowel written or left out |
+| `علشان` → `عشان`, `اتفضل` → `تفضل` | Longer and shorter form of the same word |
+| `كتير` → `كثير`, `اكتر`, `تاني`, `تانيه`, `ازا` → `اذا`, `دحين`, `ظابط` → `ضابط`, `بالزبط` → `بالضبط` | `ث`, `ذ` and `ض` written as they sound |
+| `اميركا` → `امريكا`, and `اميركي`, `اميركيه` | Two spellings of America |
+
+`combined_wer` can hide a few real errors, shown as side effects. Use `fair_wer` as the
+main score and `combined_wer` to see how much is only spelling. Different words, like
+`طب`/`طيب` or `هذه`/`هذي`, are still errors in both.
 
 ## Equations
 
@@ -88,9 +120,8 @@ optimal alignment.
 
 ## Repeated words written joined
 
-Words written joined count as errors: `"لالالالا"` against `"لا لا لا لا"` is 4
-errors. To score them as the same, pass `split_repeated_words=["لا"]`. See
-[`example.md`](example.md).
+`"لالالالا"` against `"لا لا لا لا"` is 4 errors in `calculate_wer` and also counts in
+`fair_wer`. `combined_wer` ignores spaces, so there it's no error.
 
 ## Usage examples
 

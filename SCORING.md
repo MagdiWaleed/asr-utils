@@ -53,7 +53,8 @@ retrain, or leave those test clips out of the score.
 ## Rules
 
 1. **Report two scores:** `leaderboard_wer` and `fair_wer`. Label them and don't
-   mix them.
+   mix them. `combined_wer` is the most lenient and hides a few real errors, so never
+   report it alone or next to someone else's leaderboard score.
 2. **Never drop anything silently.** Broken references are left out of `fair_wer`
    only, chosen from the reference and never from a model's output, and always listed.
    Runaway outputs are model errors: they stay in, with their effect as a separate number.

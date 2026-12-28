@@ -6,13 +6,11 @@
 def calculate_wer(
     reference: Union[str, List[str]],
     hypothesis: Union[str, List[str]],
-    split_repeated_words: Optional[List[str]] = None,
 ) -> float: ...
 
 def calculate_cer(
     reference: Union[str, List[str]],
     hypothesis: Union[str, List[str]],
-    split_repeated_words: Optional[List[str]] = None,
 ) -> float: ...
 ```
 
@@ -25,6 +23,8 @@ def score_wer(
     skip: Optional[Callable[[str], Union[str, bool, None]]] = None,
     bad_clips: Dict[str, str] = BAD_CLIPS,
     runaway_words: int = 10,
+    combined_letters: Dict[str, str] = COMBINED_LETTERS,
+    combined_words: Dict[str, str] = COMBINED_WORDS,
 ) -> WerResult: ...
 
 def check_sample(text: Optional[str], duration: Optional[float] = None) -> Tuple[str, str, str]: ...
@@ -68,26 +68,14 @@ calculate_wer("the cat sat", "the dog sat") * 100
 # -> 33.33333333333333
 ```
 
-## split_repeated_words — optional, off by default
+## Words written joined
 
-Words written joined count as errors, like any other mismatch:
+They count as errors, like any other mismatch. `combined_wer` below ignores spaces:
 
 ```python
 calculate_wer("لالالالا", "لا لا لا لا")
 # -> 4.0
 ```
-
-To score them as the same, list the words to split. Only a token that is entirely
-a listed word repeated is split, so real words like "مهمه" aren't touched:
-
-```python
-calculate_wer("لالالالا", "لا لا لا لا", split_repeated_words=["لا"])
-# -> 0.0
-calculate_wer("مهمه شي", "مهمه شي", split_repeated_words=["لا"])
-# -> 0.0
-```
-
-Don't list "ما" or "ها": "ماما" (mom) is a real word and "هاهاها" is laughter.
 
 ## score_wer — two lists in, a full report out
 
@@ -111,9 +99,27 @@ round(result.leaderboard_wer, 3), round(result.fair_wer_all, 3), round(result.fa
 - `fair_wer`: `ة` = `ه`, spacing and number style ignored, broken references left out.
 - `fair_wer_all`: the same rules on every row, so you can see what filtering changed.
 
+- `combined_wer`: every method together, for the lowest WER. The same rows as
+  `fair_wer`, plus more letters and words treated as the same, and spaces ignored
+  completely. See [combined_wer](#combined_wer--the-letters-and-words-it-treats-as-the-same).
+
+```python
+result = score_wer(["سؤال عن شيء اسويلك"], ["سوال عن شي اسوي لك"])
+result.fair_wer, result.combined_wer
+# -> (1.0, 0.0)
+```
+
+It can hide a few real errors, because some different words become equal:
+
+```python
+score_wer(["ماء بارد"], ["ما بارد"]).combined_wer
+# -> 0.0
+```
+
 What was left out or cleaned, with the clip IDs:
 
 ```python
+result = score_wer(refs, hyps, ids=["c1", "c2", "c3", "c4"])
 result.rows, result.fair_rows
 # -> (4, 3)
 result.dropped
@@ -172,6 +178,50 @@ INFO level (`logging.basicConfig(level=logging.INFO)`). It never logs the text.
 
 Pass `ids` and `durations` (seconds) when you have them: some broken references in the
 public test sets can only be found by clip ID or by their length.
+
+## combined_wer — the letters and words it treats as the same
+
+On by default, on top of `normalize_text`'s own `MAP_LETTERS` and `MAP_WORDS`
+(`انشاء الله`, `مافي`, `الحمدلله`...):
+
+| Letters (`COMBINED_LETTERS`) | What it does | Side effect |
+|---|---|---|
+| `ة` → `ه` | Many references write every `ة` as `ه`: `البداية` = `البدايه` | |
+| `ى` → `ي` | The final letter is often swapped: `إلى` = `إلي` | `على` = `علي` |
+| `ؤ` → `و` | Hamza left out: `سؤال` = `سوال` | |
+| `ئ` → `ي` | Hamza left out: `دقائق` = `دقايق` | |
+| `ء` removed | Hamza left out: `شيء` = `شي` | `ماء` = `ما` |
+
+| Words (`COMBINED_WORDS`) | What it does |
+|---|---|
+| `الي` → `اللي` | "Which" written with one `ل`. Side effect: `إلى` = `اللي` |
+| `انتي` `انته` `انتا` → `انت` | The last short vowel written as a letter |
+| `انو` → `انه`, `لانو` → `لانه`, `عندو` → `عنده` | The "his/it" ending written as it sounds |
+| `انتو` → `انتوا`, `كانو` → `كانوا`, `قالو`, `شوفو`, `تنسو` | The silent `ا` left out |
+| `هاذا` `هادا` `هاظا` → `هذا`, `هاذي` → `هذي`, `دا` → `ده`, `كدا` → `كده`, `هاداك`, `هادشي` | "This", "that" and "like this" spelled as they sound |
+| `ايوا` → `ايوه`, `بكرا` → `بكره`, `برضو` → `برضه`, `هسا`, `برا`, `لسا`, `يما`, `يبا`, `يوبا` | The final `ه` written as `ا` or `و` |
+| `رح` → `راح`, `معاك` → `معك`, `معاه`, `معاي`, `معايا`, `ليا`, `ويش`, `لاكن`, `يللا`, `يلاه`, `داود`, `الفلم`, `تليفزيون` | A long vowel written or left out |
+| `علشان` → `عشان`, `اتفضل` → `تفضل` | Longer and shorter form of the same word |
+| `كتير` → `كثير`, `اكتر`, `تاني`, `تانيه`, `ازا` → `اذا`, `دحين`, `ظابط` → `ضابط`, `بالزبط` → `بالضبط` | `ث`, `ذ` and `ض` written as they sound |
+| `اميركا` → `امريكا`, and `اميركي`, `اميركيه` | Two spellings of America |
+
+Different words with a similar meaning, like `طب`/`طيب` or `هذه`/`هذي`, are still
+errors. Add or remove a word or a letter:
+
+```python
+from asr_utils.metrics import COMBINED_LETTERS, COMBINED_WORDS
+
+score_wer(["طيب"], ["طب"]).combined_wer
+# -> 1.0
+score_wer(["طيب"], ["طب"], combined_words={**COMBINED_WORDS, "طب": "طيب"}).combined_wer
+# -> 0.0
+score_wer(["كده"], ["كدا"], combined_words={k: v for k, v in COMBINED_WORDS.items() if k != "كدا"}).combined_wer
+# -> 1.0
+score_wer(["كتاب"], ["كطاب"], combined_letters={**COMBINED_LETTERS, "ط": "ت"}).combined_wer
+# -> 0.0
+score_wer(["ماء"], ["ما"], combined_letters={k: v for k, v in COMBINED_LETTERS.items() if k != "ء"}).combined_wer
+# -> 1.0
+```
 
 ## check_sample — the filter on its own
 

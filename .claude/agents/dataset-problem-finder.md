@@ -36,7 +36,7 @@ Known categories to check, in priority order:
    reference is definitely inflating errors; one in both may already be
    scoring fine by matching).
 2. **Glued-word repetitions** beyond what
-   `calculate_wer(split_repeated_words=["لا"])` already covers. Same
+   `score_wer`'s `combined_wer` already covers (it ignores spaces). Same
    method as the existing `لا` verification: for every normalized token,
    check if it's an exact repetition of a short (1-4 char) substring
    2+ times, then for each distinct candidate word:
@@ -86,7 +86,7 @@ Examples:
   - "<snippet>"
 Risk: <collision/ambiguity notes, or "none found">
 Recommended next step: <specific, e.g. "add to enable_special_tokens
-  candidates" / "corpus-verify as a split_repeated_words candidate" /
+  candidates" / "corpus-verify as a `COMBINED_WORDS` candidate" /
   "needs a product decision: X vs Y">
 ```
 

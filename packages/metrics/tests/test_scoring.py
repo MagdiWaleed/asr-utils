@@ -1,7 +1,11 @@
 """Filter and score_wer. Needs asr-normalization 4.0.0 or later."""
 import logging
+import random
 
-from asr_utils.metrics import BAD_CLIPS, REASONS, calculate_wer, check_sample, score_wer
+from asr_utils.metrics import (
+    BAD_CLIPS, COMBINED_LETTERS, COMBINED_WORDS, REASONS, calculate_wer, check_sample, score_wer,
+)
+from asr_utils.metrics.metrics import _edit_distance, _edit_distance_any_spacing
 
 
 def _raises(error, fn, *args, **kwargs):
@@ -62,6 +66,68 @@ def test_leaderboard_rules():
     assert score_wer(["البداية"], ["البدايه"]).leaderboard_wer == 1.0
     assert score_wer(["لالا"], ["لا لا"]).leaderboard_wer == 2.0
     assert score_wer(["لالا"], ["لا لا"]).fair_wer == 2.0
+
+
+def test_combined_wer_uses_every_method():
+    for ref, hyp in [
+        ("انشاء الله", "ان شاء الله"), ("محمد و علي", "محمد وعلي"), ("البداية", "البدايه"), ("خمسة", "5"),
+        ("شيء", "شي"), ("سؤال", "سوال"), ("على", "علي"), ("اسويلك", "اسوي لك"), ("لالالا", "لا لا لا"),
+        ("مصطفى 17", "مصطفى17"),
+    ]:
+        assert score_wer([ref], [hyp]).combined_wer == score_wer([hyp], [ref]).combined_wer == 0.0, ref
+    # fair_wer doesn't change
+    assert score_wer(["شيء"], ["شي"]).fair_wer == 1.0
+    assert score_wer(["اسويلك"], ["اسوي لك"]).fair_wer == 2.0
+
+
+def test_every_combined_word_and_letter_works():
+    for spelling, word in COMBINED_WORDS.items():
+        for prefix in ("", "و"):
+            assert score_wer([prefix + word], [prefix + spelling]).combined_wer == 0.0, spelling
+        assert word not in COMBINED_WORDS, word         # no chains
+    for letter, target in COMBINED_LETTERS.items():
+        assert score_wer(["كت" + letter], ["كت" + target]).combined_wer == 0.0, letter
+    # fair_wer doesn't use them
+    assert score_wer(["كده"], ["كدا"]).fair_wer == 1.0
+
+
+def test_combined_words_can_be_changed():
+    def wer(ref, hyp, **kwargs):
+        return score_wer([ref], [hyp], **kwargs).combined_wer
+
+    assert wer("طيب", "طب") == 1.0                      # different words stay different
+    assert wer("طيب", "طب", combined_words={**COMBINED_WORDS, "طب": "طيب"}) == 0.0
+    assert wer("كده", "كدا", combined_words={}) == 1.0
+    assert wer("انشاء الله", "ان شاء الله", combined_words={}) == 0.0     # normalize_text's own stay
+    assert wer("ماء", "ما", combined_letters={k: v for k, v in COMBINED_LETTERS.items() if k != "ء"}) == 1.0
+
+
+def test_combined_wer_still_counts_real_errors():
+    assert score_wer(["ذهب محمد الى البيت"], ["ذهب احمد الى البيت"]).combined_wer == 1 / 4
+    assert score_wer(["نعم اكيد"], ["نعم"]).combined_wer == 1 / 2
+    assert score_wer(["نعم اكيد"], ["نعم اكيد جدا"]).combined_wer == 1 / 2
+    assert score_wer(["نعم اكيد"], [None]).combined_wer == 1.0
+    # runaways stay in, broken references stay out
+    assert score_wer(["نعم اكيد"], ["نعم اكيد" + " اكيد" * 20]).combined_wer == 10.0
+    assert score_wer(["نعم اكيد", "كلام غير واضح"], ["نعم اكيد", "x"]).combined_wer == 0.0
+
+
+def test_any_spacing_distance_against_brute_force():
+    def brute(a, b):
+        d = [[i + j if not i or not j else 0 for j in range(len(b) + 1)] for i in range(len(a) + 1)]
+        for i in range(1, len(a) + 1):
+            for j in range(1, len(b) + 1):
+                d[i][j] = 1 + min(d[i - 1][j - 1], d[i - 1][j], d[i][j - 1])
+                for k in range(i):
+                    for m in range(j):
+                        if "".join(a[k:i]) == "".join(b[m:j]):
+                            d[i][j] = min(d[i][j], d[k][m])
+        return d[-1][-1]
+
+    rng = random.Random(0)
+    for _ in range(2000):
+        a, b = (["".join(rng.choices("اب", k=rng.randint(1, 3))) for _ in range(rng.randint(0, 6))] for _ in "12")
+        assert _edit_distance_any_spacing(a, b) == brute(a, b) <= _edit_distance(a, b), (a, b)
 
 
 def test_dropped_only_from_fair_wer():

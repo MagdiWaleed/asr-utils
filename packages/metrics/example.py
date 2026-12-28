@@ -3,7 +3,7 @@
 See example.md for the same examples with their real output shown inline.
 """
 
-from asr_utils.metrics import BAD_CLIPS, calculate_wer, calculate_cer, check_sample, score_wer
+from asr_utils.metrics import BAD_CLIPS, COMBINED_LETTERS, COMBINED_WORDS, calculate_wer, calculate_cer, check_sample, score_wer
 
 
 def main():
@@ -24,10 +24,6 @@ def main():
 
     # words written joined count as errors
     print(calculate_wer("لالالالا", "لا لا لا لا"))
-    # split_repeated_words: split them first, only for the words you list
-    print(calculate_wer("لالالالا", "لا لا لا لا", split_repeated_words=["لا"]))
-    # a real word with the same shape isn't touched
-    print(calculate_wer("مهمه شي", "مهمه شي", split_repeated_words=["لا"]))
 
     # score_wer: leaderboard WER, fair WER and what was wrong, in one call.
     # Needs asr-normalization 4.0.0 or later.
@@ -35,6 +31,10 @@ def main():
     hyps = ["منذ البداية وان شاء الله", "الاولاد هنا", "طيب يلا", "نعم" + " نعم" * 12]
     result = score_wer(refs, hyps, ids=["c1", "c2", "c3", "c4"])
     print(round(result.leaderboard_wer, 3), round(result.fair_wer_all, 3), round(result.fair_wer, 3))
+    # combined_wer: every method together, the most lenient score
+    lenient = score_wer(["سؤال عن شيء اسويلك"], ["سوال عن شي اسوي لك"])
+    print(lenient.fair_wer, lenient.combined_wer)
+    print(score_wer(["ماء بارد"], ["ما بارد"]).combined_wer)
     print(result.rows, result.fair_rows, result.dropped, result.cleaned)
     print(result.runaway_count, round(result.runaway_wer_points, 1))
     print(result.exception[0].reason)
@@ -50,6 +50,15 @@ def main():
     print(score_wer(refs, refs, ids=["a", "b"], bad_clips={**BAD_CLIPS, "b": "wrong text"}).dropped)
     print(score_wer(refs, refs, ids=["a", "114_1"]).dropped)
     print(score_wer(refs, refs, ids=["a", "114_1"], bad_clips={k: v for k, v in BAD_CLIPS.items() if k != "114_1"}).dropped)
+
+    # combined_words and combined_letters: add or remove one
+    print(score_wer(["طيب"], ["طب"]).combined_wer)
+    print(score_wer(["طيب"], ["طب"], combined_words={**COMBINED_WORDS, "طب": "طيب"}).combined_wer)
+    words = {k: v for k, v in COMBINED_WORDS.items() if k != "كدا"}
+    print(score_wer(["كده"], ["كدا"], combined_words=words).combined_wer)
+    print(score_wer(["كتاب"], ["كطاب"], combined_letters={**COMBINED_LETTERS, "ط": "ت"}).combined_wer)
+    letters = {k: v for k, v in COMBINED_LETTERS.items() if k != "ء"}
+    print(score_wer(["ماء"], ["ما"], combined_letters=letters).combined_wer)
 
     # check_sample: the filter on its own
     print(check_sample("طيب يلا {موسيقى}"))
