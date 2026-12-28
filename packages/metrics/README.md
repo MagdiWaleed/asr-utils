@@ -3,31 +3,60 @@
 WER/CER for ASR evaluation. Replaces `jiwer`. Standard Levenshtein
 distance, pure stdlib, no dependencies (`score_wer` also needs `asr-normalization`).
 
+```
+pip install "git+https://github.com/MagdiWaleed/asr-utils.git@metrics-v2.0.0#subdirectory=packages/metrics"
+pip install "git+https://github.com/MagdiWaleed/asr-utils.git@normalization-v5.0.0#subdirectory=packages/normalization"
+```
+
+- **`score_wer`**: give it raw text, get a full report. Use this to compare models.
+- **`calculate_wer`, `calculate_cer`**: score the text exactly as you pass it.
+- **`check_sample`**: says if a reference is broken, without scoring.
+
 ```python
 from asr_utils.metrics import calculate_wer, calculate_cer
 
-calculate_wer(reference, hypothesis)
-calculate_cer(reference, hypothesis)
+calculate_wer("the cat sat", "the dog sat")
+# -> 0.3333333333333333
+calculate_cer("cat", "cut")
+# -> 0.3333333333333333
 ```
 
 `reference`/`hypothesis` are each a single string, or equal-length lists
 of strings for batch (pooled) scoring.
 
-## A full report from two lists
+## score_wer: a full report from two lists
 
 ```python
 from asr_utils.metrics import score_wer
 
-result = score_wer(references, model_outputs)     # raw text; ids= and durations= if you have them
+references = ["منذ البدايه", "كلام غير واضح", "شكرا لك"]
+model_outputs = ["منذ البداية", "كلام", "شكرا لك"]
+result = score_wer(references, model_outputs, ids=["a", "b", "c"])
 
-result.leaderboard_wer      # comparable with the Open Universal Arabic ASR Leaderboard
-result.fair_wer             # spelling and spacing ignored, broken references left out
-result.dropped              # {"unclear": [clip IDs], ...}
-result.runaway_count        # outputs that repeat endlessly
-
-if result.exception:        # empty list when nothing was wrong
-    print(result.exception[0].reason)
+result.leaderboard_wer
+# -> 0.42857142857142855
+result.fair_wer
+# -> 0.0
+result.dropped
+# -> {'unclear': ['b']}
+result.exception[0].reason
+# -> 'unclear'
 ```
+
+| Field | Meaning |
+|---|---|
+| `leaderboard_wer` | Every row, with the text rules of the Open Universal Arabic ASR Leaderboard |
+| `fair_wer` | Uses `normalize_text` and treats `ة` and `ه` as the same. Broken references are left out |
+| `fair_wer_all` | The same rules on every row, so you see what leaving rows out changed |
+| `dropped`, `cleaned` | Clip IDs left out of `fair_wer`, or scored with a sound tag removed, by reason |
+| `runaway_count`, `runaway_wer_points` | Outputs more than 10 words longer than the reference, and what they add to `leaderboard_wer`. Counted, never dropped |
+| `rows`, `fair_rows` | Rows scored in total, and behind `fair_wer` |
+| `exception` | Every sample that needs a look, each with a `reason`. Empty when nothing was wrong |
+
+- Pass `durations=` (seconds) to also find references with too much text for their audio.
+- Pass `ids=` to also use `BAD_CLIPS`, 61 known broken references in public test sets.
+- Pass `skip=` for your own filter. It gets the reference and returns a reason, or `None`.
+- The `asr_utils.metrics` logger warns with the counts. It never logs the text.
 
 Needs `asr-normalization` 4.0.0 or later. More in [`example.md`](example.md).
 
@@ -57,7 +86,7 @@ $$
 where `S`/`D`/`I` are substitutions/deletions/insertions from the
 optimal alignment.
 
-## split_repeated_words
+## Repeated words written joined
 
 Words written joined count as errors: `"لالالالا"` against `"لا لا لا لا"` is 4
 errors. To score them as the same, pass `split_repeated_words=["لا"]`. See
@@ -70,7 +99,10 @@ See [`example.md`](example.md) (with real output shown inline) or run
 
 ## Validated against real data
 
-Reproduces published `results.json` WER/CER within ~1 point on 3 of 4
+`leaderboard_wer` matches the leaderboard's `eval.py` text rules plus `jiwer` on all 12
+runs checked (two models, six test sets).
+
+`calculate_wer` reproduced published `results.json` WER/CER within ~1 point on 3 of 4
 real benchmark datasets after normalizing with `asr_utils.normalization`.
 See `example.md` for the full table and the one dataset that diverged
 (ruled out as an implementation bug, cause external to this package).

@@ -4,18 +4,18 @@ What we found by checking the
 [Open Universal Arabic ASR Leaderboard](https://github.com/Natural-Language-Processing-Elm/open_universal_arabic_asr_leaderboard)
 (December 2026), and where each fix belongs.
 
-**Status:** the `normalize_text` row is done in `asr-normalization` 4.0.0
-([#3](https://github.com/MagdiWaleed/asr-utils/issues/3)), and the WER function in
-`asr-metrics` 1.1.0 ([#4](https://github.com/MagdiWaleed/asr-utils/issues/4)). It also
-leaves broken references out of the fair score, and reports each one.
+**Status:** the `normalize_text` and WER function rows below are done, in
+[`asr-normalization`](packages/normalization/README.md) and
+[`asr-metrics`](packages/metrics/README.md). Overlap with training data and how models
+are run are still up to whoever runs the test.
 
 ## Where each fix goes
 
 | Where | What goes there |
 |---|---|
-| `normalize_text` | `ة` → `ه` as a scoring option; attach a separate `و`; turn `،؛؟` into spaces; convert `پ ڤ ڢ ڨ گ چ` instead of deleting them; remove tags like `[music]` |
-| WER function | Report runaway outputs: how many clips, and how many WER points they add |
-| Test data | Remove clips labelled "unclear", tag-only clips and broken references; mark clips that also appear in training data |
+| `normalize_text` | Attach a separate `و`; separate joined words like `انشاء الله`; turn `،؛؟` into spaces; convert `پ ڤ ڢ ڨ گ چ` instead of deleting them; remove tags like `[music]` |
+| WER function (`score_wer`) | Treat `ة` and `ه` as the same in the fair score; leave broken references out of it and list each one; report runaway outputs: how many clips, and how many WER points they add |
+| Test data | Correct the broken references; mark clips that also appear in training data |
 | How models are run | A high enough output limit, and the same settings for every model |
 
 ## Problems, by effect on the score
@@ -52,10 +52,11 @@ retrain, or leave those test clips out of the score.
 
 ## Rules
 
-1. **Report two scores:** one with the leaderboard's exact rules, and one with
-   `ة` → `ه` on both sides. Label them and don't mix them.
-2. **Never drop bad clips or runaway outputs inside the WER function.** Show
-   their effect as a separate number.
+1. **Report two scores:** `leaderboard_wer` and `fair_wer`. Label them and don't
+   mix them.
+2. **Never drop anything silently.** Broken references are left out of `fair_wer`
+   only, chosen from the reference and never from a model's output, and always listed.
+   Runaway outputs are model errors: they stay in, with their effect as a separate number.
 3. **Rerun the models you compare against** with the same scorer and settings.
 4. **Say which test files you used.** The leaderboard's files and the full public
    sets have slightly different rows.

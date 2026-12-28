@@ -6,56 +6,53 @@ all import from one shared namespace: `asr_utils.<category>`.
 
 ```
 packages/
-  normalization/         asr-normalization      v4.0.0
-  metrics/                asr-metrics             v1.1.0
-  data/                   asr-data                v0.1.0
-  noise_simulation/       asr-noise-simulation    v0.1.0 (skeleton, no code yet)
+  normalization/         asr-normalization       v5.0.0
+  metrics/               asr-metrics             v2.0.0
+  data/                  asr-data                v0.1.0
+  noise_simulation/      asr-noise-simulation    (skeleton, no code yet)
 ```
 
 ## Install
 
-Tag the release first, see "Release a package" below, then install only
-the category you need, pinned to its own tag:
+Install only what you need, each pinned to its own tag:
 
-**normalization**
 ```
-pip install "git+https://github.com/MagdiWaleed/asr-utils.git@normalization-v4.0.0#subdirectory=packages/normalization"
-```
-```python
-from asr_utils.normalization import normalize_text, normalize_numbers
-```
-
-**metrics**
-```
-pip install "git+https://github.com/MagdiWaleed/asr-utils.git@metrics-v1.1.0#subdirectory=packages/metrics"
-```
-```python
-from asr_utils.metrics import calculate_wer, calculate_cer, score_wer   # score_wer also needs asr-normalization
-```
-
-**data** (benchmarks from a private Hugging Face repo, needs access)
-```
+pip install "git+https://github.com/MagdiWaleed/asr-utils.git@normalization-v5.0.0#subdirectory=packages/normalization"
+pip install "git+https://github.com/MagdiWaleed/asr-utils.git@metrics-v2.0.0#subdirectory=packages/metrics"
 pip install "git+https://github.com/MagdiWaleed/asr-utils.git@data-v0.1.0#subdirectory=packages/data"
 ```
+
+They share the `asr_utils` namespace, so they install side by side without conflict.
+Use `@main` instead of a tag to follow the latest code.
+
+| Package | What it does | Needs |
+|---|---|---|
+| [normalization](packages/normalization/README.md) | Cleans Arabic/English transcripts: spelling, spacing, numbers, punctuation | nothing |
+| [metrics](packages/metrics/README.md) | WER, CER, and a full scoring report | nothing; `score_wer` needs `asr-normalization` 4.0.0 or later |
+| [data](packages/data/README.md) | Loads our ASR benchmarks | access to our private Hugging Face repo |
+
+## Quick start
+
 ```python
-from asr_utils.data import asr_data
-```
+from asr_utils.normalization import normalize_text
 
-**noise_simulation** (skeleton only, nothing to import yet)
-```
-pip install "git+https://github.com/MagdiWaleed/asr-utils.git@noise_simulation-v0.1.0#subdirectory=packages/noise_simulation"
-```
+normalize_text("انشاء الله نوصل الساعة خمسة و نص")
+# -> 'ان شاء الله نوصل الساعة 5 ونص'
 
-Installing multiple categories in the same project (e.g. both
-normalization and noise_simulation) merges into the same `asr_utils`
-namespace, no conflict, both importable side by side.
+from asr_utils.metrics import score_wer
 
-Drop `@<tag>` to track `main` instead of a pinned release.
+result = score_wer(["منذ البدايه", "كلام غير واضح"], ["منذ البداية", "كلام"])
+result.leaderboard_wer, result.fair_wer
+# -> (0.6, 0.0)
+result.exception[0].reason
+# -> 'unclear'
+```
 
 ## Scoring
 
 See [SCORING.md](SCORING.md) for how to score Arabic ASR fairly, and the known
-problems in the public benchmarks.
+problems in the public benchmarks. Scores made with different major versions of
+normalization or metrics can't be compared, so rescore every model with the same ones.
 
 ## Add a new category
 
@@ -63,6 +60,7 @@ problems in the public benchmarks.
 packages/<name>/
   pyproject.toml            # name="asr-<name>", version="0.1.0", packages=["src/asr_utils"]
   src/asr_utils/<name>/__init__.py
+  README.md
   versions/
   tests/
 ```
@@ -75,7 +73,7 @@ namespace package so every category's distribution can share the
 
 Each package keeps a `versions/<version>.md` per release, documenting
 what changed since the previous version (e.g.
-`packages/normalization/versions/2.0.0.md`). Check there before
+`packages/normalization/versions/4.0.0.md`). Check there before
 upgrading a pin, breaking changes are called out explicitly.
 
 ## Release a package
@@ -88,8 +86,8 @@ before tagging and pushing.
 Manually, the same shape:
 
 ```
-git tag normalization-v2.0.0
-git push origin normalization-v2.0.0
+git tag normalization-v5.0.1
+git push origin normalization-v5.0.1
 ```
 
 Only that package's tag changes, other packages stay pinned to their own tags.
