@@ -173,6 +173,21 @@ score_wer(["نعم اكيد", "تجربة"], ["نعم اكيد", "x"], skip=lamb
 # -> {'test call': [1]}
 ```
 
+`bad_clips` maps the ID of a known broken reference to its reason. `BAD_CLIPS`, the
+default, has 61 clips from the public test sets. Add or remove one:
+
+```python
+from asr_utils.metrics import BAD_CLIPS
+
+refs = ["نعم اكيد", "تجربة"]
+score_wer(refs, refs, ids=["a", "b"], bad_clips={**BAD_CLIPS, "b": "wrong text"}).dropped
+# -> {'wrong text': ['b']}
+score_wer(refs, refs, ids=["a", "114_1"]).dropped
+# -> {'formal_version': ['114_1']}
+score_wer(refs, refs, ids=["a", "114_1"], bad_clips={k: v for k, v in BAD_CLIPS.items() if k != "114_1"}).dropped
+# -> {}
+```
+
 The `asr_utils.metrics` logger gives one warning with the counts, and each sample at
 INFO level (`logging.basicConfig(level=logging.INFO)`). It never logs the text.
 

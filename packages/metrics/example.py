@@ -3,7 +3,7 @@
 See example.md for the same examples with their real output shown inline.
 """
 
-from asr_utils.metrics import calculate_wer, calculate_cer, check_sample, score_wer, DEFAULT_SPLIT_REPEATED_WORDS
+from asr_utils.metrics import BAD_CLIPS, calculate_wer, calculate_cer, check_sample, score_wer, DEFAULT_SPLIT_REPEATED_WORDS
 
 
 def main():
@@ -49,6 +49,12 @@ def main():
     print(score_wer(["نعم اكيد"], ["نعم اكيد"]).exception)
     # your own filter, called with the reference only
     print(score_wer(["نعم اكيد", "تجربة"], ["نعم اكيد", "x"], skip=lambda ref: "test call" if ref == "تجربة" else None).dropped)
+
+    # bad_clips: add a clip to the known broken references, or remove one
+    refs = ["نعم اكيد", "تجربة"]
+    print(score_wer(refs, refs, ids=["a", "b"], bad_clips={**BAD_CLIPS, "b": "wrong text"}).dropped)
+    print(score_wer(refs, refs, ids=["a", "114_1"]).dropped)
+    print(score_wer(refs, refs, ids=["a", "114_1"], bad_clips={k: v for k, v in BAD_CLIPS.items() if k != "114_1"}).dropped)
 
     # check_sample: the filter on its own
     print(check_sample("طيب يلا {موسيقى}"))
