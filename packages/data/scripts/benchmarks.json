@@ -66,5 +66,13 @@
       "license_notes": "Non-commercial, share alike. Transcriptions were changed from the original.",
       "citation": "SADA: Saudi Audio Dataset for Arabic. National Center for Artificial Intelligence (SDAIA) and Saudi Broadcasting Authority, 2022"
     }
+  },
+  "numbers": {
+    "folder": "Numbers Benchmark",
+    "metadata": {
+      "title": "Numbers",
+      "description": "Sentences with numbers in them. Synthetic speech, made by us with our own TTS, Nabrah TTS.",
+      "source": "Made by us with Nabrah TTS"
+    }
   }
 }

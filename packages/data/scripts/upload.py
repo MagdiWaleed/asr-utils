@@ -209,9 +209,13 @@ def write_card(index: dict, out: Path) -> list:
         if not m.get("title"):
             lines += ["No descriptive metadata yet.", ""]
         else:
-            lines += [f"**{m['title']}.** {m['description']}", "", "| | |", "|---|---|",
-                      f"| Language | {m['language']} |", f"| Source | <{m['source']}> |",
-                      f"| Licence | {m['license']}. {m['license_notes']} |", f"| Citation | {m['citation']} |"]
+            lines += [f"**{m['title']}.** {m['description']}", "", "| | |", "|---|---|"]
+            source = m.get("source", "")
+            details = {"Language": m.get("language"),
+                       "Source": f"<{source}>" if source.startswith("http") else source,
+                       "Licence": m.get("license") and f"{m['license']}. {m['license_notes']}",
+                       "Citation": m.get("citation")}
+            lines += [f"| {k} | {v} |" for k, v in details.items() if v]     # unknown fields are left out
         rates = ", ".join(f"{int(r) / 1000:g} kHz ({c:,})" for r, c in m["sample_rates"].items())
         lines += [f"| Sample rates | {rates} |", ""] if m.get("title") else [f"Sample rates: {rates}.", ""]
         if m.get("subsets"):
