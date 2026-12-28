@@ -2,9 +2,7 @@
 import logging
 import random
 
-from asr_utils.metrics import (
-    BAD_CLIPS, COMBINED_LETTERS, COMBINED_WORDS, REASONS, calculate_wer, check_sample, score_wer,
-)
+from asr_utils.metrics import COMBINED_LETTERS, REASONS, calculate_wer, check_sample, score_wer
 from asr_utils.metrics.metrics import _edit_distance, _edit_distance_any_spacing
 
 
@@ -41,11 +39,6 @@ def test_check_sample_keeps_hard_but_real_speech():
     assert check_sample("كلمة طويلة " * 10)[0] == "keep"        # no duration, no speed check
 
 
-def test_bad_clips_have_known_reasons():
-    assert set(BAD_CLIPS.values()) <= set(REASONS)
-    assert len(BAD_CLIPS) == 61
-
-
 def test_nothing_wrong_means_no_exception():
     r = score_wer(["مرحبا بك", "كيف الحال"], ["مرحبا بك", "كيف حالك"])
     assert r.exception == [] and r.dropped == {} and r.cleaned == {}
@@ -80,26 +73,14 @@ def test_combined_wer_uses_every_method():
     assert score_wer(["اسويلك"], ["اسوي لك"]).fair_wer == 2.0
 
 
-def test_every_combined_word_and_letter_works():
-    for spelling, word in COMBINED_WORDS.items():
-        for prefix in ("", "و"):
-            assert score_wer([prefix + word], [prefix + spelling]).combined_wer == 0.0, spelling
-        assert word not in COMBINED_WORDS, word         # no chains
+def test_every_combined_letter_works():
     for letter, target in COMBINED_LETTERS.items():
         assert score_wer(["كت" + letter], ["كت" + target]).combined_wer == 0.0, letter
-    # fair_wer doesn't use them
-    assert score_wer(["كده"], ["كدا"]).fair_wer == 1.0
 
 
-def test_combined_words_can_be_changed():
-    def wer(ref, hyp, **kwargs):
-        return score_wer([ref], [hyp], **kwargs).combined_wer
-
-    assert wer("طيب", "طب") == 1.0                      # different words stay different
-    assert wer("طيب", "طب", combined_words={**COMBINED_WORDS, "طب": "طيب"}) == 0.0
-    assert wer("كده", "كدا", combined_words={}) == 1.0
-    assert wer("انشاء الله", "ان شاء الله", combined_words={}) == 0.0     # normalize_text's own stay
-    assert wer("ماء", "ما", combined_letters={k: v for k, v in COMBINED_LETTERS.items() if k != "ء"}) == 1.0
+def test_combined_letters_can_be_changed():
+    letters = {k: v for k, v in COMBINED_LETTERS.items() if k != "ء"}
+    assert score_wer(["ماء"], ["ما"], combined_letters=letters).combined_wer == 1.0
 
 
 def test_combined_wer_still_counts_real_errors():
@@ -156,19 +137,6 @@ def test_runaways_are_reported_and_still_scored():
     assert r.runaway_wer_points == 100 * 20 / 4 and r.leaderboard_wer == r.fair_wer == 20 / 4
     assert (r.exception[0].reason, r.exception[0].action) == ("runaway", "kept")
     assert score_wer(refs, hyps, runaway_words=20).runaway_count == 0      # more than, not equal
-
-
-def test_bad_clip_list():
-    refs = ["نعم اكيد", "كلام فصيح", "مرة", "مرة"]
-    ids = ["x", "114_1", "N08RYJvOPqU_112.461", "N08RYJvOPqU_112.461"]
-    r = score_wer(refs, refs, ids=ids)
-    assert r.dropped == {"formal_version": ["114_1"], "duplicate": ["N08RYJvOPqU_112.461"]}
-    assert r.fair_rows == 2                     # the first of the duplicates stays
-    assert score_wer(refs, refs, ids=ids, bad_clips={}).dropped == {}
-    # the same SADA clip is fine once its reference is the English that was said
-    clip = next(k for k, v in BAD_CLIPS.items() if v == "english_audio")
-    assert score_wer(["نعم", "واتش دي"], ["نعم", "x"], ids=["a", clip]).dropped == {"english_audio": [clip]}
-    assert score_wer(["نعم", "what do"], ["نعم", "x"], ids=["a", clip]).dropped == {}
 
 
 def test_skip_filter():

@@ -47,24 +47,11 @@ outputs = [my_model(s["audio_path"]) for s in samples]
 result = score_wer(
     [s["text"] for s in samples],
     outputs,
-    ids=[clip_id(s["metadata"]["original_name"]) for s in samples],
+    ids=[s["metadata"]["original_name"] for s in samples],
     durations=[s["metadata"]["duration_seconds"] for s in samples],
 )
 result.fair_wer
 ```
-
-`ids` lets it leave out known broken references. Our names differ a little from the
-public clip IDs in `common_voice_ar` (".mp3") and `casablanca` (country first), so:
-
-```python
-import re
-
-def clip_id(name):
-    return re.sub(r"^[A-Za-z]+_(?=\d+_\d+$)|\.mp3$", "", name)
-```
-
-`masc` names don't match the public IDs, so its one listed clip isn't found. Leave
-`ids` out for `internal` and `telephony`, they have no public IDs.
 
 `sada` is already normalized (ة is written as ه), so `calculate_wer` on its own would
 count a correct ة as an error. `score_wer` doesn't.

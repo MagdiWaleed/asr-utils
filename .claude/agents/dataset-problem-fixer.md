@@ -28,7 +28,7 @@ the concern:
   number words, glued-repetition splitting as a `normalize_text` input
   transform) → `normalization`.
 - Scoring-time concerns (WER/CER computation, spellings that count as the
-  same in `combined_wer`: `COMBINED_LETTERS`, `COMBINED_WORDS`) → `metrics`.
+  same in `combined_wer`: `COMBINED_LETTERS`) → `metrics`.
 
 If the finding's evidence is thin, ambiguous, or the finder flagged a
 risk/collision that was never resolved, **stop and say so** rather than
@@ -44,9 +44,9 @@ that mistake.
    the corpus (the bar `لا` cleared: real evidence, zero collisions,
    after checking). Default to a parameter the caller can pass, same
    shape as existing ones (`enable_special_tokens`, `map_letters`,
-   `combined_words`).
+   `combined_letters`).
 2. **If proposing a change to a *default* value** (not just adding a
-   new opt-in param), corpus-verify it the way `COMBINED_WORDS`
+   new opt-in param), corpus-verify it the way `MAP_WORDS`
    was verified: count glued/real-word evidence, check for collisions,
    only include what survives. Show the check, don't skip it.
 3. **Never claim an output you haven't run.** Every docstring example,

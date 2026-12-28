@@ -7,7 +7,7 @@ all import from one shared namespace: `asr_utils.<category>`.
 ```
 packages/
   normalization/         asr-normalization       v5.0.0
-  metrics/               asr-metrics             v3.0.0
+  metrics/               asr-metrics             v4.0.0
   data/                  asr-data                v0.1.0
   noise_simulation/      asr-noise-simulation    (skeleton, no code yet)
 ```
@@ -25,13 +25,13 @@ pip install "git+https://github.com/MagdiWaleed/asr-utils.git@normalization-v5.0
 **metrics**: score a model (`score_wer` needs normalization, so this installs both)
 
 ```
-pip install "git+https://github.com/MagdiWaleed/asr-utils.git@metrics-v3.0.0#subdirectory=packages/metrics" "git+https://github.com/MagdiWaleed/asr-utils.git@normalization-v5.0.0#subdirectory=packages/normalization"
+pip install "git+https://github.com/MagdiWaleed/asr-utils.git@metrics-v4.0.0#subdirectory=packages/metrics" "git+https://github.com/MagdiWaleed/asr-utils.git@normalization-v5.0.0#subdirectory=packages/normalization"
 ```
 
 **metrics only**: just `calculate_wer` and `calculate_cer`
 
 ```
-pip install "git+https://github.com/MagdiWaleed/asr-utils.git@metrics-v3.0.0#subdirectory=packages/metrics"
+pip install "git+https://github.com/MagdiWaleed/asr-utils.git@metrics-v4.0.0#subdirectory=packages/metrics"
 ```
 
 **data**: our benchmarks (needs access to the private Hugging Face repo)
@@ -43,7 +43,7 @@ pip install "git+https://github.com/MagdiWaleed/asr-utils.git@data-v0.1.0#subdir
 **everything**
 
 ```
-pip install "git+https://github.com/MagdiWaleed/asr-utils.git@normalization-v5.0.0#subdirectory=packages/normalization" "git+https://github.com/MagdiWaleed/asr-utils.git@metrics-v3.0.0#subdirectory=packages/metrics" "git+https://github.com/MagdiWaleed/asr-utils.git@data-v0.1.0#subdirectory=packages/data"
+pip install "git+https://github.com/MagdiWaleed/asr-utils.git@normalization-v5.0.0#subdirectory=packages/normalization" "git+https://github.com/MagdiWaleed/asr-utils.git@metrics-v4.0.0#subdirectory=packages/metrics" "git+https://github.com/MagdiWaleed/asr-utils.git@data-v0.1.0#subdirectory=packages/data"
 ```
 
 They share the `asr_utils` namespace, so they install side by side without conflict.

@@ -21,10 +21,8 @@ def score_wer(
     ids: Optional[Sequence[str]] = None,
     durations: Optional[Sequence[float]] = None,
     skip: Optional[Callable[[str], Union[str, bool, None]]] = None,
-    bad_clips: Dict[str, str] = BAD_CLIPS,
     runaway_words: int = 10,
     combined_letters: Dict[str, str] = COMBINED_LETTERS,
-    combined_words: Dict[str, str] = COMBINED_WORDS,
 ) -> WerResult: ...
 
 def check_sample(text: Optional[str], duration: Optional[float] = None) -> Tuple[str, str, str]: ...
@@ -100,8 +98,8 @@ round(result.leaderboard_wer, 3), round(result.fair_wer_all, 3), round(result.fa
 - `fair_wer_all`: the same rules on every row, so you can see what filtering changed.
 
 - `combined_wer`: every method together, for the lowest WER. The same rows as
-  `fair_wer`, plus more letters and words treated as the same, and spaces ignored
-  completely. See [combined_wer](#combined_wer--the-letters-and-words-it-treats-as-the-same).
+  `fair_wer`, plus more letters treated as the same, and spaces ignored
+  completely. See [combined_wer](#combined_wer--the-letters-it-treats-as-the-same).
 
 ```python
 result = score_wer(["سؤال عن شيء اسويلك"], ["سوال عن شي اسوي لك"])
@@ -158,28 +156,13 @@ score_wer(["نعم اكيد", "تجربة"], ["نعم اكيد", "x"], skip=lamb
 # -> {'test call': [1]}
 ```
 
-`bad_clips` maps the ID of a known broken reference to its reason. `BAD_CLIPS`, the
-default, has 61 clips from the public test sets. Add or remove one:
-
-```python
-from asr_utils.metrics import BAD_CLIPS
-
-refs = ["نعم اكيد", "تجربة"]
-score_wer(refs, refs, ids=["a", "b"], bad_clips={**BAD_CLIPS, "b": "wrong text"}).dropped
-# -> {'wrong text': ['b']}
-score_wer(refs, refs, ids=["a", "114_1"]).dropped
-# -> {'formal_version': ['114_1']}
-score_wer(refs, refs, ids=["a", "114_1"], bad_clips={k: v for k, v in BAD_CLIPS.items() if k != "114_1"}).dropped
-# -> {}
-```
-
 The `asr_utils.metrics` logger gives one warning with the counts, and each sample at
 INFO level (`logging.basicConfig(level=logging.INFO)`). It never logs the text.
 
-Pass `ids` and `durations` (seconds) when you have them: some broken references in the
-public test sets can only be found by clip ID or by their length.
+Pass `ids` to see clip IDs in the report, and `durations` (seconds) to also find
+references with too much text for their audio.
 
-## combined_wer — the letters and words it treats as the same
+## combined_wer — the letters it treats as the same
 
 On by default, on top of `normalize_text`'s own `MAP_LETTERS` and `MAP_WORDS`
 (`انشاء الله`, `مافي`, `الحمدلله`...):
@@ -192,31 +175,11 @@ On by default, on top of `normalize_text`'s own `MAP_LETTERS` and `MAP_WORDS`
 | `ئ` → `ي` | Hamza left out: `دقائق` = `دقايق` | |
 | `ء` removed | Hamza left out: `شيء` = `شي` | `ماء` = `ما` |
 
-| Words (`COMBINED_WORDS`) | What it does |
-|---|---|
-| `الي` → `اللي` | "Which" written with one `ل`. Side effect: `إلى` = `اللي` |
-| `انتي` `انته` `انتا` → `انت` | The last short vowel written as a letter |
-| `انو` → `انه`, `لانو` → `لانه`, `عندو` → `عنده` | The "his/it" ending written as it sounds |
-| `انتو` → `انتوا`, `كانو` → `كانوا`, `قالو`, `شوفو`, `تنسو` | The silent `ا` left out |
-| `هاذا` `هادا` `هاظا` → `هذا`, `هاذي` → `هذي`, `دا` → `ده`, `كدا` → `كده`, `هاداك`, `هادشي` | "This", "that" and "like this" spelled as they sound |
-| `ايوا` → `ايوه`, `بكرا` → `بكره`, `برضو` → `برضه`, `هسا`, `برا`, `لسا`, `يما`, `يبا`, `يوبا` | The final `ه` written as `ا` or `و` |
-| `رح` → `راح`, `معاك` → `معك`, `معاه`, `معاي`, `معايا`, `ليا`, `ويش`, `لاكن`, `يللا`, `يلاه`, `داود`, `الفلم`, `تليفزيون` | A long vowel written or left out |
-| `علشان` → `عشان`, `اتفضل` → `تفضل` | Longer and shorter form of the same word |
-| `كتير` → `كثير`, `اكتر`, `تاني`, `تانيه`, `ازا` → `اذا`, `دحين`, `ظابط` → `ضابط`, `بالزبط` → `بالضبط` | `ث`, `ذ` and `ض` written as they sound |
-| `اميركا` → `امريكا`, and `اميركي`, `اميركيه` | Two spellings of America |
-
-Different words with a similar meaning, like `طب`/`طيب` or `هذه`/`هذي`, are still
-errors. Add or remove a word or a letter:
+Add or remove a letter:
 
 ```python
-from asr_utils.metrics import COMBINED_LETTERS, COMBINED_WORDS
+from asr_utils.metrics import COMBINED_LETTERS
 
-score_wer(["طيب"], ["طب"]).combined_wer
-# -> 1.0
-score_wer(["طيب"], ["طب"], combined_words={**COMBINED_WORDS, "طب": "طيب"}).combined_wer
-# -> 0.0
-score_wer(["كده"], ["كدا"], combined_words={k: v for k, v in COMBINED_WORDS.items() if k != "كدا"}).combined_wer
-# -> 1.0
 score_wer(["كتاب"], ["كطاب"], combined_letters={**COMBINED_LETTERS, "ط": "ت"}).combined_wer
 # -> 0.0
 score_wer(["ماء"], ["ما"], combined_letters={k: v for k, v in COMBINED_LETTERS.items() if k != "ء"}).combined_wer

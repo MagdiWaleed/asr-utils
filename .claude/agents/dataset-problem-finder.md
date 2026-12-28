@@ -86,7 +86,7 @@ Examples:
   - "<snippet>"
 Risk: <collision/ambiguity notes, or "none found">
 Recommended next step: <specific, e.g. "add to enable_special_tokens
-  candidates" / "corpus-verify as a `COMBINED_WORDS` candidate" /
+  candidates" / "corpus-verify as a `MAP_WORDS` candidate" /
   "needs a product decision: X vs Y">
 ```
 

@@ -3,9 +3,9 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Sequence, Union
 
-from .filtering import BAD_CLIPS, REASONS, check_sample
+from .filtering import REASONS, check_sample
 from .metrics import _edit_distance, _edit_distance_any_spacing
-from .spelling import COMBINED_LETTERS, COMBINED_WORDS
+from .spelling import COMBINED_LETTERS
 
 logger = logging.getLogger("asr_utils.metrics")
 
@@ -30,17 +30,16 @@ def _leaderboard_normalize(text: str) -> str:
 _FAIR_LETTERS = {"ة": "ه"}
 
 
-def _normalizer(extra_letters: Dict[str, str], extra_words: Dict[str, str]) -> Callable[[str], str]:
+def _normalizer(extra_letters: Dict[str, str]) -> Callable[[str], str]:
     # Imported here, so calculate_wer/calculate_cer keep working without it.
     try:
-        from asr_utils.normalization import MAP_LETTERS, MAP_WORDS, normalize_text
+        from asr_utils.normalization import MAP_LETTERS, normalize_text
     except ImportError as e:
         raise ImportError(
             "score_wer needs asr-normalization 4.0.0 or later: pip install "
             '"git+https://github.com/MagdiWaleed/asr-utils.git@main#subdirectory=packages/normalization"') from e
     letters = {**MAP_LETTERS, **extra_letters}
-    words = {**MAP_WORDS, **extra_words}
-    return lambda text: normalize_text(text, map_letters=letters, map_words=words)
+    return lambda text: normalize_text(text, map_letters=letters)
 
 
 @dataclass
@@ -80,10 +79,8 @@ def score_wer(
     ids: Optional[Sequence[str]] = None,
     durations: Optional[Sequence[float]] = None,
     skip: Optional[Callable[[str], Union[str, bool, None]]] = None,
-    bad_clips: Dict[str, str] = BAD_CLIPS,
     runaway_words: int = 10,
     combined_letters: Dict[str, str] = COMBINED_LETTERS,
-    combined_words: Dict[str, str] = COMBINED_WORDS,
 ) -> WerResult:
     """Score two equal-length lists: leaderboard WER, fair WER and runaway outputs.
 
@@ -92,29 +89,24 @@ def score_wer(
     treats ة and ه as the same, so spacing and number style don't count as
     errors, and leaves out samples whose reference is broken (see check_sample).
     combined_wer uses every method to get the lowest WER: fair_wer's text and
-    rows, plus combined_letters, combined_words, and spaces ignored completely
+    rows, plus combined_letters, and spaces ignored completely
     ("مالك" = "ما لك"). It is the most lenient, and can hide a few real errors
     ("ماء" = "ما"). Pass raw text, not normalized text.
 
     Args:
         reference: ground-truth texts.
         hypothesis: model outputs, in the same order.
-        ids: clip IDs, for the report and for bad_clips.
+        ids: clip IDs, for the report.
         durations: audio lengths in seconds. Without them, references with too
             much text for their audio aren't found.
         skip: your own filter, called as skip(reference). Return a reason to
             leave the sample out of fair_wer, or None/False to keep it. It never
             sees the output, so every model is scored on the same samples.
-        bad_clips: {clip ID: reason} of known broken references, defaults to
-            BAD_CLIPS (public test sets). Pass {} to turn it off.
         runaway_words: an output more than this many words longer than its
             reference is a runaway (a model repeating itself). Runaways are
             model errors, so they are reported but never dropped.
         combined_letters: letters combined_wer treats as the same, added to
             normalize_text's MAP_LETTERS. See COMBINED_LETTERS for what each does.
-        combined_words: {spelling: word} that combined_wer treats as the same,
-            added to normalize_text's MAP_WORDS. See COMBINED_WORDS for what each
-            does. Pass {**COMBINED_WORDS, "x": "y"} to add one, {} to turn it off.
 
     Returns:
         WerResult. `result.exception` is an empty list when nothing was wrong,
@@ -131,8 +123,8 @@ def score_wer(
     for name, values in (("hypothesis", hypothesis), ("ids", ids), ("durations", durations)):
         if len(values) != n:
             raise ValueError(f"reference and {name} must have the same length, got {n} and {len(values)}")
-    fair_normalize = _normalizer(_FAIR_LETTERS, {})
-    combined_normalize = _normalizer(combined_letters, combined_words)
+    fair_normalize = _normalizer(_FAIR_LETTERS)
+    combined_normalize = _normalizer(combined_letters)
 
     exceptions: List[SampleException] = []
     dropped: Dict[str, list] = {}
@@ -152,7 +144,6 @@ def score_wer(
         return errors
 
     fair_rows = runaways = runaway_errors = 0
-    seen = set()
     for i in range(n):
         ref = reference[i] if isinstance(reference[i], str) else ""
         hyp = hypothesis[i]
@@ -170,17 +161,9 @@ def score_wer(
             note(i, "kept", "runaway", f"the output is {extra} words longer than the reference")
 
         action, reason, text = check_sample(ref, durations[i])
-        if action != "drop":
-            listed = bad_clips.get(ids[i])
-            if listed == "duplicate" and ids[i] not in seen:
-                listed = None
-            # Our SADA set has these clips with the English text, which is right.
-            if listed == "english_audio" and re.search(r"[A-Za-z]", ref):
-                listed = None
-            custom = skip(ref) if skip and not listed else None
-            if listed or custom:
-                action, reason = "drop", listed or (custom if isinstance(custom, str) else "skipped")
-        seen.add(ids[i])
+        custom = skip(ref) if skip and action != "drop" else None
+        if custom:
+            action, reason = "drop", custom if isinstance(custom, str) else "skipped"
 
         hyp_words = fair_normalize(hyp).split()
         ref_words = fair_normalize(ref).split()
